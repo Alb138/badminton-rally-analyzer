@@ -10,6 +10,7 @@ results markers; anything written outside them (analysis, notes) is kept.
 """
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -91,7 +92,10 @@ def main() -> int:
             def progress(i, n, rally, name=name, split=split):
                 print(f"[{name}/{split}] {i + 1}/{n} {rally.match_id}/{rally.rally_id}", file=sys.stderr, flush=True)
 
-            results = evaluate_tracker(tracker, subset, progress=progress)
+            rally_cache = args.cache_dir / "rallies" / f"{name}__{split}"
+            if args.force:
+                shutil.rmtree(rally_cache, ignore_errors=True)
+            results = evaluate_tracker(tracker, subset, progress=progress, cache_dir=rally_cache)
             summary = {"tracker": name, "split": split, **summarize(results),
                        "per_rally": [{"match": r.match_id, "rally": r.rally_id, "counts": r.counts.__dict__,
                                       "frames": r.n_frames, "seconds": r.seconds} for r in results]}

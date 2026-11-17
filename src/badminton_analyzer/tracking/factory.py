@@ -3,7 +3,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from badminton_analyzer.tracking.base import ShuttleTracker
-from badminton_analyzer.tracking.tracknetv3 import TrackNetV3Tracker
+from badminton_analyzer.tracking.tracknetv3 import MAX_TRACK_HEIGHT, TrackNetV3Tracker
 
 
 def _tracknetv3(cfg: dict) -> ShuttleTracker:
@@ -13,6 +13,7 @@ def _tracknetv3(cfg: dict) -> ShuttleTracker:
         inpaintnet_ckpt=Path(cfg["inpaintnet_ckpt"]).resolve(),
         work_dir=Path(cfg["work_dir"]).resolve(),
         batch_size=int(cfg.get("batch_size", 2)),
+        max_height=int(cfg.get("max_height", MAX_TRACK_HEIGHT)),
     )
 
 

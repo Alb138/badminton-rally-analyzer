@@ -49,3 +49,23 @@ def test_evaluate_tracker_scores_a_perfect_tracker(tmp_path):
 
     [result] = evaluate_tracker(Perfect(), [rally])
     assert result.counts == Counts(tp=5, tn=1) and result.n_frames == 6 and result.seconds >= 0
+
+
+def test_finished_rallies_are_reused_after_an_interruption(tmp_path):
+    # A long run that's stopped must not lose the rallies it already scored.
+    video = make_video(tmp_path / "v.mp4", n_frames=4)
+    labels = tmp_path / "1_01_00_ball.csv"
+    labels.write_text("Frame,Visibility,X,Y\n" + "".join(f"{i},1,40,20\n" for i in range(4)))
+    rally = NycuRally("Test/match1", "1_01_00", video, labels)
+
+    class Perfect:
+        def track(self, video_path):
+            return read_ball_csv(labels)
+
+    class MustNotRun:
+        def track(self, video_path):
+            raise AssertionError("rally was already scored")
+
+    first = evaluate_tracker(Perfect(), [rally], cache_dir=tmp_path / "rallies")
+    again = evaluate_tracker(MustNotRun(), [rally], cache_dir=tmp_path / "rallies")
+    assert again == first

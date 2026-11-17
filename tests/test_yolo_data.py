@@ -25,3 +25,8 @@ def test_build_dataset_strides_and_keeps_negatives(tmp_path):
     assert (tmp_path / "y" / "labels" / "train" / (imgs[1].stem + ".txt")).read_text() == ""
     assert (tmp_path / "y" / "labels" / "train" / (imgs[0].stem + ".txt")).read_text().startswith("0 0.312500 0.312500")
     assert "names" in data_yaml.read_text()
+
+    # A rerun after an interruption keeps what was already written instead of re-encoding it.
+    stamp = imgs[0].stat().st_mtime_ns
+    build_yolo_dataset({"train": [rally], "val": []}, tmp_path / "y", stride=3)
+    assert imgs[0].stat().st_mtime_ns == stamp

@@ -61,6 +61,7 @@ class TrackNetV3Tracker:
     inpaintnet_ckpt: Path
     work_dir: Path
     batch_size: int = 16
+    max_height: int = MAX_TRACK_HEIGHT  # 288 = TrackNet's input height; keeps predict.py's RAM low
     runner: Callable[[list[str], Path], None] = run_subprocess
 
     def build_command(self, video_path: Path, save_dir: Path) -> list[str]:
@@ -78,7 +79,7 @@ class TrackNetV3Tracker:
         video_path = Path(video_path).resolve()
         Path(self.work_dir).mkdir(parents=True, exist_ok=True)
         run_dir = Path(tempfile.mkdtemp(prefix=f"{video_path.stem}-", dir=self.work_dir)).resolve()
-        prepared, scale_x, scale_y = prepare_video(video_path, run_dir)
+        prepared, scale_x, scale_y = prepare_video(video_path, run_dir, self.max_height)
         self.runner(self.build_command(prepared, run_dir), Path(self.repo_dir))
         out = run_dir / f"{prepared.stem}_ball.csv"
         if not out.exists():

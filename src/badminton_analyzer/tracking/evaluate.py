@@ -5,8 +5,9 @@ FP2 (predicted visible, label invisible), FN (predicted invisible, label visible
 TN (both invisible). Precision = TP/(TP+FP1+FP2), recall = TP/(TP+FN). The tolerance is
 4 px in a 512-px-wide frame (TrackNet's input), scaled to the video's width.
 """
+import json
 import time
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 import numpy as np
@@ -68,19 +69,32 @@ class RallyResult:
     seconds: float
 
 
-def evaluate_tracker(tracker, rallies: list[NycuRally], progress=None) -> list[RallyResult]:
-    """Run ``tracker`` on each rally and score it. ``progress(i, n, rally)`` is called before each rally."""
+def evaluate_tracker(tracker, rallies: list[NycuRally], progress=None, cache_dir: Path | None = None) -> list[RallyResult]:
+    """Run ``tracker`` on each rally and score it. ``progress(i, n, rally)`` is called before each rally.
+
+    With ``cache_dir``, each scored rally is saved there at once and reused on the next run, so an
+    interrupted evaluation resumes where it stopped.
+    """
     results = []
     for i, rally in enumerate(rallies):
         if progress:
             progress(i, len(rallies), rally)
+        cached = Path(cache_dir) / f"{rally.match_id.replace('/', '-')}__{rally.rally_id}.json" if cache_dir else None
+        if cached is not None and cached.exists():
+            saved = json.loads(cached.read_text(encoding="utf-8"))
+            results.append(RallyResult(**{**saved, "counts": Counts(**saved["counts"])}))
+            continue
         width = read_video_meta(Path(rally.video_path)).width
         gt = read_ball_csv(rally.label_path)
         start = time.perf_counter()
         pred = tracker.track(Path(rally.video_path))
         seconds = time.perf_counter() - start
-        results.append(RallyResult(rally.match_id, rally.rally_id, count_outcomes(gt, pred, tolerance_px(width)),
-                                   len(gt), seconds))
+        result = RallyResult(rally.match_id, rally.rally_id, count_outcomes(gt, pred, tolerance_px(width)),
+                             len(gt), seconds)
+        if cached is not None:
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            cached.write_text(json.dumps(asdict(result)), encoding="utf-8")
+        results.append(result)
     return results
 
 

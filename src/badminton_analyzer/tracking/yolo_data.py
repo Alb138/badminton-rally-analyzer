@@ -46,6 +46,8 @@ def build_yolo_dataset(rallies: dict[str, list[NycuRally]], out_root: Path, stri
                 if i % stride:
                     continue
                 name = f"{prefix}__{i:05d}"
+                if (image_dir / f"{name}.jpg").exists() and (label_dir / f"{name}.txt").exists():
+                    continue  # written by an earlier, interrupted run
                 cv2.imwrite(str(image_dir / f"{name}.jpg"), frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
                 visible = i in labels.index and bool(labels.at[i, "visible"])
                 line = yolo_label_line(labels.at[i, "x"], labels.at[i, "y"], frame.shape[1], frame.shape[0]) if visible else ""
