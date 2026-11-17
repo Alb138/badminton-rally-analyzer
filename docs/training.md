@@ -58,11 +58,15 @@ The TrackNet-style model fits a 4 GB GPU at batch size 2 to 4 and takes roughly 
 
 ```bash
 uv run python scripts/train_tracknet.py --cache-root data/cache/nycu_512x288 \
-    --splits-path configs/splits/nycu.json --out-dir outputs/runs/tracknet --batch-size 4
+    --splits-path configs/splits/nycu.json --out-dir outputs/runs/tracknet --batch-size 4 --num-workers 0
 cp outputs/runs/tracknet/best.pt models/tracknet_best.pt
 ```
 
-YOLOv8 at `imgsz=1280` is very slow on a 4 GB GPU (more than a day for 30 epochs), so train it on Kaggle.
+On Windows, keep `--num-workers 0`. Each data-loading worker is a separate process that loads PyTorch and its CUDA libraries, and on a machine with about 8 GB of RAM that fails with "paging file is too small" (error 1455).
+
+Train YOLOv8 on Kaggle rather than locally:
+- At `imgsz=1280` it's very slow on a 4 GB GPU (more than a day for 30 epochs).
+- Ultralytics' end-of-epoch validation needs several GB of system RAM early in training, while the model still proposes many weak boxes. On an 8 GB machine it ran out of memory there.
 
 ## 3. Evaluate
 
