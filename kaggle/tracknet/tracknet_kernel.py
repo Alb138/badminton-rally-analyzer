@@ -7,6 +7,7 @@ Needs the private dataset with the raw NYCU Professional/ videos attached and in
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -26,15 +27,22 @@ sh(f"git clone --depth 1 -b {BRANCH} {REPO} /kaggle/working/repo")
 sh("pip install -q --no-deps --ignore-requires-python -e /kaggle/working/repo")
 sh(f"{sys.executable} -c \"import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())\"")
 
-[professional] = glob.glob("/kaggle/input/**/Professional", recursive=True)
-nycu_root = os.path.dirname(professional)
+# The folder holding match1, match2, ... (Kaggle may or may not keep the Professional/ level when it
+# unpacks the upload). It is copied in as <root>/Professional/ so match ids read "Professional/matchN",
+# as in configs/splits/nycu.json.
+[match1] = glob.glob("/kaggle/input/**/match1", recursive=True)
+professional = os.path.dirname(match1)
+nycu_root = "/tmp/nycu_root"
+os.makedirs(nycu_root, exist_ok=True)
+if not os.path.exists(f"{nycu_root}/Professional"):  # a copy, not a symlink: pathlib's ** skips symlinked dirs
+    shutil.copytree(professional, f"{nycu_root}/Professional")
 splits = "/kaggle/working/repo/configs/splits/nycu.json"
 args = f"--epochs {EPOCHS} --batch-size {BATCH}"
 if SMOKE:
     nycu_root = "/tmp/nycu_smoke"
     os.makedirs(f"{nycu_root}/Professional", exist_ok=True)
     for match in SMOKE_MATCHES:
-        os.symlink(f"{professional}/{match}", f"{nycu_root}/Professional/{match}")
+        shutil.copytree(f"{professional}/{match}", f"{nycu_root}/Professional/{match}")
     splits = "/kaggle/working/smoke_splits.json"
     with open(splits, "w") as f:
         json.dump({"train": ["Professional/match1"], "val": ["Professional/match2"], "test": ["Test/match1"]}, f)
