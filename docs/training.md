@@ -24,11 +24,14 @@ Kaggle gives about 30 free GPU hours a week, and runs continue with the browser 
 
 The Kaggle CLI runs through uv: `uvx --with six kaggle ...`.
 
-**Upload the data as a private dataset.** It holds the NYCU data, which isn't ours to republish, so it must stay private.
+**Upload the raw videos as a private dataset.** It holds the NYCU data, which isn't ours to republish, so it must stay private.
+- Only the 23 professional (train and val) matches are uploaded, about 1.4 GB.
+- The kernels rebuild the frame cache and the YOLO images from the videos on Kaggle (about 30–40 minutes of Kaggle CPU). That's much less to upload than the caches themselves (about 9 GB).
+- Use Wi-Fi.
 
 ```bash
 uv run python scripts/kaggle_prepare.py --username YOUR_KAGGLE_NAME
-uvx --with six kaggle datasets create -p data/cache --dir-mode zip      # private by default
+uvx --with six kaggle datasets create -p data/kaggle_upload --dir-mode zip      # private by default
 ```
 
 **Run the training** (each script clones the `phase-2` branch of this repo on Kaggle):

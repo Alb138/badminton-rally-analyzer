@@ -1,16 +1,21 @@
-"""Fill the Kaggle metadata for your account before pushing the dataset and kernels.
+"""Prepare the Kaggle upload and kernels for your account.
 
 Usage: uv run python scripts/kaggle_prepare.py --username YOUR_KAGGLE_NAME [--smoke]
-Writes data/cache/dataset-metadata.json (private dataset of the two training caches) and
-outputs/kaggle_push/{tracknet,yolo}/ (kernel script + kernel-metadata.json) ready for
-`kaggle datasets create` / `kaggle kernels push`. See docs/training.md.
+
+Writes:
+- data/kaggle_upload/: a copy of the raw NYCU Professional/ videos and labels (~1.3 GB, train
+  and val matches only) plus dataset-metadata.json for a private dataset. The training kernels
+  rebuild their caches from these videos on Kaggle, which is far smaller to upload than the caches.
+- outputs/kaggle_push/{tracknet,yolo}/: kernel script + kernel-metadata.json for `kaggle kernels push`.
+See docs/training.md.
 """
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
-DATASET = "badminton-nycu-caches"
+DATASET = "badminton-nycu-professional"
 KERNELS = {"tracknet": "tracknet_kernel.py", "yolo": "yolo_kernel.py"}
 
 
@@ -18,14 +23,20 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--username", required=True)
     parser.add_argument("--smoke", action="store_true", help="push the cheap 1-epoch environment check instead")
-    parser.add_argument("--cache", type=Path, default=Path("data/cache"))
+    parser.add_argument("--professional", type=Path,
+                        default=Path("data/raw/nycu/TrackNetV2/TrackNetV2/Professional"))
+    parser.add_argument("--upload", type=Path, default=Path("data/kaggle_upload"))
     parser.add_argument("--out", type=Path, default=Path("outputs/kaggle_push"))
     args = parser.parse_args()
 
     dataset_id = f"{args.username}/{DATASET}"
-    args.cache.mkdir(parents=True, exist_ok=True)
-    (args.cache / "dataset-metadata.json").write_text(json.dumps(
+    staged = args.upload / "Professional"
+    if not staged.exists():
+        shutil.copytree(args.professional, staged)
+    (args.upload / "dataset-metadata.json").write_text(json.dumps(
         {"title": DATASET, "id": dataset_id, "licenses": [{"name": "other"}]}, indent=2), encoding="utf-8")
+    size_gb = sum(f.stat().st_size for f in staged.rglob("*") if f.is_file()) / 1e9
+    print(f"{args.upload} ready: {size_gb:.2f} GB  ->  {dataset_id} (private)")
 
     for name, code_file in KERNELS.items():
         src = Path("kaggle") / name / code_file
