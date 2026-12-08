@@ -13,7 +13,7 @@ import sys
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
 BRANCH = "phase-2"
 SMOKE = False  # True: build from 2 matches and train 1 epoch, to check the Kaggle environment cheaply
-EPOCHS, IMGSZ, WORKERS = 30, 1280, 4
+EPOCHS, IMGSZ, WORKERS = 22, 1280, 4  # ~22 min/epoch on a Kaggle T4: 22 epochs fit the 12 h session limit
 
 
 def sh(cmd: str) -> None:

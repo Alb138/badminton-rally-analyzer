@@ -14,7 +14,7 @@ import sys
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
 BRANCH = "phase-2"
 SMOKE = False  # True: cache and train on 2 matches for 1 epoch, to check the Kaggle environment cheaply
-EPOCHS, BATCH, WORKERS = 30, 8, 4
+EPOCHS, BATCH, WORKERS = 8, 8, 4  # ~61 min/epoch on a Kaggle T4: 8 epochs fit the 12 h session limit
 SMOKE_MATCHES = ["match1", "match2"]
 
 
