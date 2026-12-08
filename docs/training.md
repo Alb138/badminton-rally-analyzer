@@ -30,15 +30,15 @@ The Kaggle CLI runs through uv: `uvx --with six kaggle ...`.
 - Use Wi-Fi.
 
 ```bash
-uv run python scripts/kaggle_prepare.py --username YOUR_KAGGLE_NAME
+uv run python scripts/kaggle_prepare.py --username YOUR_KAGGLE_NAME --dataset
 uvx --with six kaggle datasets create -p data/kaggle_upload --dir-mode zip      # private by default
 ```
 
 **Run the training** (each script clones the `phase-2` branch of this repo on Kaggle):
 
 ```bash
-uvx --with six kaggle kernels push -p outputs/kaggle_push/tracknet
-uvx --with six kaggle kernels push -p outputs/kaggle_push/yolo
+uvx --with six kaggle kernels push -p outputs/kaggle_push/tracknet --accelerator NvidiaTeslaT4
+uvx --with six kaggle kernels push -p outputs/kaggle_push/yolo --accelerator NvidiaTeslaT4
 uvx --with six kaggle kernels status YOUR_KAGGLE_NAME/badminton-tracknet-train
 ```
 

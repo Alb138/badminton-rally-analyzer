@@ -1,6 +1,6 @@
 """Prepare the Kaggle upload and kernels for your account.
 
-Usage: uv run python scripts/kaggle_prepare.py --username YOUR_KAGGLE_NAME [--smoke]
+Usage: uv run python scripts/kaggle_prepare.py --username YOUR_KAGGLE_NAME [--smoke] [--dataset]
 
 Writes:
 - data/kaggle_upload/: a copy of the raw NYCU Professional/ videos and labels (~1.3 GB, train
@@ -17,6 +17,8 @@ from pathlib import Path
 
 DATASET = "badminton-nycu-professional"
 KERNELS = {"tracknet": "tracknet_kernel.py", "yolo": "yolo_kernel.py"}
+# GPU T4 x2: Kaggle's default GPU queue stalled for 6-9 h twice; T4 x2 started at once. Our code uses one GPU.
+ACCELERATOR = "NvidiaTeslaT4"
 
 
 def main() -> int:
@@ -27,16 +29,19 @@ def main() -> int:
                         default=Path("data/raw/nycu/TrackNetV2/TrackNetV2/Professional"))
     parser.add_argument("--upload", type=Path, default=Path("data/kaggle_upload"))
     parser.add_argument("--out", type=Path, default=Path("outputs/kaggle_push"))
+    parser.add_argument("--dataset", action="store_true",
+                        help="also stage the ~1.3 GB upload folder (only needed once, before `datasets create`)")
     args = parser.parse_args()
 
     dataset_id = f"{args.username}/{DATASET}"
-    staged = args.upload / "Professional"
-    if not staged.exists():
-        shutil.copytree(args.professional, staged)
-    (args.upload / "dataset-metadata.json").write_text(json.dumps(
-        {"title": DATASET, "id": dataset_id, "licenses": [{"name": "other"}]}, indent=2), encoding="utf-8")
-    size_gb = sum(f.stat().st_size for f in staged.rglob("*") if f.is_file()) / 1e9
-    print(f"{args.upload} ready: {size_gb:.2f} GB  ->  {dataset_id} (private)")
+    if args.dataset:
+        staged = args.upload / "Professional"
+        if not staged.exists():
+            shutil.copytree(args.professional, staged)
+        (args.upload / "dataset-metadata.json").write_text(json.dumps(
+            {"title": DATASET, "id": dataset_id, "licenses": [{"name": "other"}]}, indent=2), encoding="utf-8")
+        size_gb = sum(f.stat().st_size for f in staged.rglob("*") if f.is_file()) / 1e9
+        print(f"{args.upload} ready: {size_gb:.2f} GB  ->  {dataset_id} (private)")
 
     for name, code_file in KERNELS.items():
         src = Path("kaggle") / name / code_file
@@ -50,6 +55,7 @@ def main() -> int:
         (dst / "kernel-metadata.json").write_text(json.dumps({
             "id": f"{args.username}/{slug}", "title": slug, "code_file": code_file, "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
+            "machine_shape": ACCELERATOR,
             "dataset_sources": [dataset_id], "competition_sources": [], "kernel_sources": [],
         }, indent=2), encoding="utf-8")
         print(f"{dst}  ->  {args.username}/{slug}")
