@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
-BRANCH = "phase-2"
+REF = "phase-2"  # scripts/kaggle_prepare.py replaces this with the exact commit to train
 SMOKE = False  # True: build from 2 matches and train 1 epoch, to check the Kaggle environment cheaply
 EPOCHS, IMGSZ, WORKERS = 22, 1280, 4  # ~22 min/epoch on a Kaggle T4: 22 epochs fit the 12 h session limit
 
@@ -21,9 +21,10 @@ def sh(cmd: str) -> None:
     subprocess.run(cmd, shell=True, check=True)
 
 
-sh(f"git clone --depth 1 -b {BRANCH} {REPO} /kaggle/working/repo")
+sh(f"git clone -q {REPO} /kaggle/working/repo && git -C /kaggle/working/repo checkout -q {REF}")
+sh("git -C /kaggle/working/repo rev-parse HEAD | tee /kaggle/working/source_commit.txt")  # recorded with the outputs
 sh("pip install -q --no-deps --ignore-requires-python -e /kaggle/working/repo")
-sh("pip install -q ultralytics")
+sh("pip install -q ultralytics==8.4.213")  # the version in uv.lock
 
 # The folder holding match1, match2, ... (Kaggle may or may not keep the Professional/ level when it
 # unpacks the upload). It is copied in as <root>/Professional/ so match ids read "Professional/matchN",

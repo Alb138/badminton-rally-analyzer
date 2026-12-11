@@ -12,6 +12,7 @@ See docs/training.md.
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,6 +20,10 @@ DATASET = "badminton-nycu-professional"
 KERNELS = {"tracknet": "tracknet_kernel.py", "yolo": "yolo_kernel.py"}
 # GPU T4 x2: Kaggle's default GPU queue stalled for 6-9 h twice; T4 x2 started at once. Our code uses one GPU.
 ACCELERATOR = "NvidiaTeslaT4"
+
+
+def git(args: list[str]) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def main() -> int:
@@ -34,6 +39,10 @@ def main() -> int:
     args = parser.parse_args()
 
     dataset_id = f"{args.username}/{DATASET}"
+    commit = git(["rev-parse", "HEAD"])
+    if not git(["branch", "-r", "--contains", commit]):
+        print(f"WARNING: commit {commit[:7]} is not on GitHub yet; push it before `kaggle kernels push`, "
+              "or Kaggle can't check it out.", file=sys.stderr)
     if args.dataset:
         staged = args.upload / "Professional"
         if not staged.exists():
@@ -48,6 +57,7 @@ def main() -> int:
         dst = args.out / name
         dst.mkdir(parents=True, exist_ok=True)
         code = src.read_text(encoding="utf-8")
+        code = code.replace('REF = "phase-2"', f'REF = "{commit}"', 1)
         if args.smoke:
             code = code.replace("SMOKE = False", "SMOKE = True", 1)
         (dst / code_file).write_text(code, encoding="utf-8")
@@ -58,7 +68,7 @@ def main() -> int:
             "machine_shape": ACCELERATOR,
             "dataset_sources": [dataset_id], "competition_sources": [], "kernel_sources": [],
         }, indent=2), encoding="utf-8")
-        print(f"{dst}  ->  {args.username}/{slug}")
+        print(f"{dst}  ->  {args.username}/{slug} (code {commit[:7]})")
     return 0
 
 

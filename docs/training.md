@@ -34,7 +34,10 @@ uv run python scripts/kaggle_prepare.py --username YOUR_KAGGLE_NAME --dataset
 uvx --with six kaggle datasets create -p data/kaggle_upload --dir-mode zip      # private by default
 ```
 
-**Run the training** (each script clones the `phase-2` branch of this repo on Kaggle):
+**Run the training.**
+- `kaggle_prepare.py` pins each Kaggle script to the commit you have checked out, so **push that commit to GitHub first**.
+- On Kaggle, the script clones this repo and checks out exactly that commit.
+- It records the commit in `source_commit.txt` next to the weights. YOLO uses the Ultralytics version from `uv.lock`.
 
 ```bash
 uvx --with six kaggle kernels push -p outputs/kaggle_push/tracknet --accelerator NvidiaTeslaT4

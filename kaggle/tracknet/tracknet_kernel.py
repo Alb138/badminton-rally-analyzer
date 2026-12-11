@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
-BRANCH = "phase-2"
+REF = "phase-2"  # scripts/kaggle_prepare.py replaces this with the exact commit to train
 SMOKE = False  # True: cache and train on 2 matches for 1 epoch, to check the Kaggle environment cheaply
 EPOCHS, BATCH, WORKERS = 8, 8, 4  # ~61 min/epoch on a Kaggle T4: 8 epochs fit the 12 h session limit
 SMOKE_MATCHES = ["match1", "match2"]
@@ -23,7 +23,8 @@ def sh(cmd: str) -> None:
     subprocess.run(cmd, shell=True, check=True)
 
 
-sh(f"git clone --depth 1 -b {BRANCH} {REPO} /kaggle/working/repo")
+sh(f"git clone -q {REPO} /kaggle/working/repo && git -C /kaggle/working/repo checkout -q {REF}")
+sh("git -C /kaggle/working/repo rev-parse HEAD | tee /kaggle/working/source_commit.txt")  # recorded with the outputs
 sh("pip install -q --no-deps --ignore-requires-python -e /kaggle/working/repo")
 sh(f"{sys.executable} -c \"import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())\"")
 
