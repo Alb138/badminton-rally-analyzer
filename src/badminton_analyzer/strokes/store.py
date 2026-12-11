@@ -34,6 +34,29 @@ def save_match(path: Path, table: pd.DataFrame, keypoints: np.ndarray, boxes: np
     table.to_csv(path.with_suffix(".csv"), index=False)
 
 
+def merge_matches(parts: list[Path], out: Path) -> Path:
+    """Concatenate several stroke files (e.g. one per rally clip) into one, without re-encoding the JPEGs."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tables, kps, boxes, jpegs, offsets = [], [], [], [], [np.zeros(1, np.int64)]
+    base = 0
+    for part in map(Path, parts):
+        data = np.load(part.with_suffix(".npz"), allow_pickle=False)
+        tables.append(pd.read_csv(part.with_suffix(".csv")))
+        kps.append(data["keypoints"])
+        boxes.append(data["boxes"])
+        jpegs.append(data["jpeg"])
+        offsets.append(data["offsets"][1:] + base)
+        base += int(data["offsets"][-1])
+    np.savez(out.with_suffix(".npz"),
+             keypoints=np.concatenate(kps) if kps else np.zeros((0, 32, 17, 3), np.float16),
+             boxes=np.concatenate(boxes) if boxes else np.zeros((0, 32, 4), np.float16),
+             jpeg=np.concatenate(jpegs) if jpegs else np.zeros(0, np.uint8),
+             offsets=np.concatenate(offsets).astype(np.int64))
+    (pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()).to_csv(out.with_suffix(".csv"), index=False)
+    return out
+
+
 def load_match(path: Path) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, Callable[[int], np.ndarray]]:
     """(table, keypoints float32, boxes float32, clip(i) -> (16, H, W, 3) RGB uint8)."""
     path = Path(path)
