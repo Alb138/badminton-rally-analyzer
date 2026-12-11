@@ -5,6 +5,7 @@ FP2 (predicted visible, label invisible), FN (predicted invisible, label visible
 TN (both invisible). Precision = TP/(TP+FP1+FP2), recall = TP/(TP+FN). The tolerance is
 4 px in a 512-px-wide frame (TrackNet's input), scaled to the video's width.
 """
+import hashlib
 import json
 import time
 from dataclasses import asdict, dataclass, fields
@@ -17,6 +18,23 @@ from badminton_analyzer.data.nycu import NycuRally, read_ball_csv
 from badminton_analyzer.video_io import read_video_meta
 
 TOLERANCE_AT_512 = 4.0
+
+
+WEIGHT_KEYS = ("weights", "tracknet_ckpt", "inpaintnet_ckpt")
+
+
+def tracker_fingerprint(cfg: dict) -> dict:
+    """Identify what produced a score: the tracker's config plus a SHA-256 of each weights file it loads."""
+    hashes = {}
+    for key in WEIGHT_KEYS:
+        path = Path(str(cfg.get(key, "")))
+        if key in cfg and path.is_file():
+            digest = hashlib.sha256()
+            with open(path, "rb") as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    digest.update(block)
+            hashes[key] = digest.hexdigest()
+    return {"config": dict(cfg), "weights_sha256": hashes}
 
 
 def tolerance_px(frame_width: int) -> float:
@@ -69,11 +87,14 @@ class RallyResult:
     seconds: float
 
 
-def evaluate_tracker(tracker, rallies: list[NycuRally], progress=None, cache_dir: Path | None = None) -> list[RallyResult]:
+def evaluate_tracker(tracker, rallies: list[NycuRally], progress=None, cache_dir: Path | None = None,
+                     fingerprint: dict | None = None) -> list[RallyResult]:
     """Run ``tracker`` on each rally and score it. ``progress(i, n, rally)`` is called before each rally.
 
     With ``cache_dir``, each scored rally is saved there at once and reused on the next run, so an
-    interrupted evaluation resumes where it stopped.
+    interrupted evaluation resumes where it stopped. A saved rally is reused only if it was scored
+    with the same ``fingerprint`` (e.g. tracker config and weights hash), so retrained weights or a
+    changed config never reuse the old model's scores.
     """
     results = []
     for i, rally in enumerate(rallies):
@@ -82,8 +103,9 @@ def evaluate_tracker(tracker, rallies: list[NycuRally], progress=None, cache_dir
         cached = Path(cache_dir) / f"{rally.match_id.replace('/', '-')}__{rally.rally_id}.json" if cache_dir else None
         if cached is not None and cached.exists():
             saved = json.loads(cached.read_text(encoding="utf-8"))
-            results.append(RallyResult(**{**saved, "counts": Counts(**saved["counts"])}))
-            continue
+            if saved.pop("fingerprint", None) == fingerprint:
+                results.append(RallyResult(**{**saved, "counts": Counts(**saved["counts"])}))
+                continue
         width = read_video_meta(Path(rally.video_path)).width
         gt = read_ball_csv(rally.label_path)
         start = time.perf_counter()
@@ -93,7 +115,7 @@ def evaluate_tracker(tracker, rallies: list[NycuRally], progress=None, cache_dir
                              len(gt), seconds)
         if cached is not None:
             cached.parent.mkdir(parents=True, exist_ok=True)
-            cached.write_text(json.dumps(asdict(result)), encoding="utf-8")
+            cached.write_text(json.dumps({**asdict(result), "fingerprint": fingerprint}), encoding="utf-8")
         results.append(result)
     return results
 

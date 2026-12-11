@@ -14,6 +14,14 @@ fps is wall-clock frames per second of each tracker's `track()` on this machine,
 | tracknetv3 | 0.886 | 0.982 | 0.932 | 0.887 | 9815 | 477 | 783 | 176 | 1405 | 12656 | 4.8 |
 | yolo | 0.708 | 0.881 | 0.785 | 0.684 | 7290 | 2195 | 816 | 983 | 1372 | 12656 | 34.0 |
 
+Per match (test): F1, with wrong-place detections (FP1) in brackets.
+
+| match | tracknet | tracknetv3 | yolo |
+| --- | --- | --- | --- |
+| Test/match1 | 0.965 (31) | 0.947 (95) | 0.937 (77) |
+| Test/match2 | 0.908 (98) | 0.914 (182) | 0.819 (213) |
+| Test/match3 | 0.936 (26) | 0.932 (200) | 0.573 (1905) |
+
 ### amateur_test
 
 | tracker | precision | recall | F1 | accuracy | TP | FP1 | FP2 | FN | TN | frames | fps |
@@ -21,6 +29,23 @@ fps is wall-clock frames per second of each tracker's `track()` on this machine,
 | tracknetv3 | 0.897 | 0.999 | 0.945 | 0.897 | 8481 | 146 | 825 | 8 | 6 | 9466 | 5.9 |
 | tracknet | 0.971 | 0.869 | 0.917 | 0.857 | 7471 | 38 | 186 | 1126 | 645 | 9466 | 39.5 |
 | yolo | 0.069 | 0.300 | 0.113 | 0.073 | 558 | 6776 | 695 | 1301 | 136 | 9466 | 33.1 |
+
+Per match (amateur_test): F1, with wrong-place detections (FP1) in brackets.
+
+| match | tracknetv3 | tracknet | yolo |
+| --- | --- | --- | --- |
+| Amateur/match1 | 0.942 (43) | 0.903 (8) | 0.089 (1641) |
+| Amateur/match2 | 0.940 (68) | 0.935 (16) | 0.114 (2712) |
+| Amateur/match3 | 0.955 (35) | 0.913 (14) | 0.136 (2423) |
+
+Where these scores came from:
+
+- `tracknet` on `amateur_test`: scored 2026-12-11; weights sha256 weights fe5de428
+- `tracknet` on `test`: scored 2026-12-11; weights sha256 weights fe5de428
+- `tracknetv3` on `amateur_test`: scored 2026-12-10; weights sha256 tracknet_ckpt df867641, inpaintnet_ckpt 5749b66b
+- `tracknetv3` on `test`: scored 2026-11-17 (24 rallies) and 2026-12-10 (5 rallies); weights sha256 tracknet_ckpt df867641, inpaintnet_ckpt 5749b66b
+- `yolo` on `amateur_test`: scored 2026-12-10; weights sha256 weights f13d146c
+- `yolo` on `test`: scored 2026-12-10; weights sha256 weights f13d146c
 
 <!-- results:end -->
 

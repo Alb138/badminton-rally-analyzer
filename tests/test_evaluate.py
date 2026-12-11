@@ -3,7 +3,14 @@ import pandas as pd
 import pytest
 
 from badminton_analyzer.data.nycu import NycuRally, read_ball_csv
-from badminton_analyzer.tracking.evaluate import Counts, count_outcomes, evaluate_tracker, scores, tolerance_px
+from badminton_analyzer.tracking.evaluate import (
+    Counts,
+    count_outcomes,
+    evaluate_tracker,
+    scores,
+    tolerance_px,
+    tracker_fingerprint,
+)
 from tests.helpers import make_video
 
 
@@ -69,3 +76,32 @@ def test_finished_rallies_are_reused_after_an_interruption(tmp_path):
     first = evaluate_tracker(Perfect(), [rally], cache_dir=tmp_path / "rallies")
     again = evaluate_tracker(MustNotRun(), [rally], cache_dir=tmp_path / "rallies")
     assert again == first
+
+
+def test_cached_rally_is_redone_when_the_tracker_changes(tmp_path):
+    # Retrained weights or a changed config must not silently reuse the old model's scores.
+    video = make_video(tmp_path / "v.mp4", n_frames=4)
+    labels = tmp_path / "1_01_00_ball.csv"
+    labels.write_text("Frame,Visibility,X,Y\n" + "".join(f"{i},1,40,20\n" for i in range(4)))
+    rally = NycuRally("Test/match1", "1_01_00", video, labels)
+    calls = []
+
+    class Counting:
+        def track(self, video_path):
+            calls.append(1)
+            return read_ball_csv(labels)
+
+    for weights in ("a", "a", "b"):
+        evaluate_tracker(Counting(), [rally], cache_dir=tmp_path / "rallies", fingerprint={"weights": weights})
+    assert len(calls) == 2
+
+
+def test_fingerprint_follows_weights_content_and_config(tmp_path):
+    weights = tmp_path / "best.pt"
+    weights.write_bytes(b"model v1")
+    cfg = {"kind": "tracknet", "weights": str(weights), "threshold": 0.5}
+    first = tracker_fingerprint(cfg)
+    assert tracker_fingerprint(dict(cfg)) == first
+    assert tracker_fingerprint({**cfg, "threshold": 0.6}) != first
+    weights.write_bytes(b"model v2")  # retrained, same path
+    assert tracker_fingerprint(cfg) != first
