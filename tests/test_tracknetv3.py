@@ -77,6 +77,18 @@ def test_large_video_is_downscaled_and_coords_scaled_back(tmp_path):
     assert (df.loc[0, "x"], df.loc[0, "y"]) == pytest.approx((150.0, 75.0))
 
 
+def test_max_height_caps_memory_at_tracknet_input_size(tmp_path):
+    # predict.py keeps every frame in RAM; 288 px (TrackNet's own input height) cuts that ~6x for 720p.
+    seen = []
+    video = make_video(tmp_path / "hd.mp4", n_frames=4, size=(1280, 720))
+    tracker = make_tracker(tmp_path, fake_runner("0,1,100,50\n", seen))
+    tracker.max_height = 288
+    df = tracker.track(video)
+    _, meta = seen[0]
+    assert (meta.width, meta.height, meta.n_frames) == (512, 288, 4)
+    assert (df.loc[0, "x"], df.loc[0, "y"]) == pytest.approx((250.0, 125.0))
+
+
 def test_small_mp4_is_passed_through(tmp_path):
     seen = []
     video = make_video(tmp_path / "small.mp4", n_frames=5)
