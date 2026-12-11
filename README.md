@@ -2,7 +2,26 @@
 
 Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus rally stats like rally length, shot counts and distance covered. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and a pose-based model against a video-based model for recognizing shots.
 
-**Status:** Phase 1 done. A rough end-to-end pipeline runs on pretrained parts (TrackNetV3 for the shuttle, YOLOv8-pose for players), and shot types show as `unknown` for now. Next come the tracking comparison (Phase 2) and shot recognition (Phase 3). Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-11-15-badminton-analyzer-design.md).
+**Status:** Phase 2 done.
+- The pipeline tracks the shuttle with this project's own TrackNet-style model, which won the tracking comparison below.
+- Players come from YOLOv8-pose.
+- Shot types show as `unknown` until shot recognition (Phase 3).
+
+Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-11-15-badminton-analyzer-design.md).
+
+## Shuttle tracking results
+
+All three trackers are scored with the TrackNetV2/V3 protocol (10 px tolerance at 1280×720) on the NYCU dataset's official test matches (broadcast) and its amateur matches. Speed is measured end to end on an RTX 3050 Laptop GPU.
+
+| Tracker | Broadcast F1 | Amateur F1 | Speed |
+| --- | --- | --- | --- |
+| **TrackNet-style, multi-frame (ours, from scratch)** | **0.937** | 0.917 | 41 fps |
+| TrackNetV3, pretrained reference | 0.932 | 0.945* | 5 fps |
+| YOLOv8s, single-frame (ours, fine-tuned) | 0.785 | 0.113 | 34 fps |
+
+\*TrackNetV3's training data most likely included the amateur matches.
+
+The single-frame detector often puts a confident box on the wrong small object, especially in a new venue; seeing three frames at once fixes that. Full tables, error breakdown and caveats: [`docs/results/tracking.md`](docs/results/tracking.md). How the models were trained (Kaggle, free tier): [`docs/training.md`](docs/training.md).
 
 ## Pipeline
 
@@ -28,7 +47,9 @@ Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). PyTorch is installed wit
 uv sync --extra dev --extra tracknetv3
 ```
 
-**TrackNetV3** (pretrained shuttle tracker, Phase 1 baseline):
+**Shuttle tracker weights:** the pipeline expects `models/tracknet_best.pt` (about 45 MB, not committed). Train it with [`docs/training.md`](docs/training.md). Or switch `configs/pipeline.yaml` back to the pretrained TrackNetV3 section, which is commented there.
+
+**TrackNetV3** (pretrained reference tracker, optional):
 
 ```bash
 git clone https://github.com/qaz812345/TrackNetV3 third_party/TrackNetV3   # tested at commit 6eda442
@@ -78,7 +99,8 @@ uv run pytest
 
 - **NYCU Shuttlecock Trajectory Dataset**: per-frame shuttle labels used for tracking ([dataset page](https://hackmd.io/@TUIK/rJkRW54cU)).
 - **ShuttleSet** (Wang et al., KDD 2023): stroke-level annotations of professional singles matches ([paper](https://arxiv.org/abs/2306.04948), [code](https://github.com/wywyWang/CoachAI-Projects)).
-- **TrackNetV3** (MIT): pretrained shuttle tracker and checkpoints, used as the Phase 1 baseline ([repo](https://github.com/qaz812345/TrackNetV3), commit `6eda442`).
+- **TrackNetV3** (MIT): pretrained shuttle tracker and checkpoints, used as the Phase 1 tracker and the Phase 2 reference ([repo](https://github.com/qaz812345/TrackNetV3), commit `6eda442`).
+- **TrackNetV2** (Sun et al., 2020): the architecture and loss this project's own tracking model follows.
 - **Ultralytics YOLOv8**: pose estimation and detection (AGPL-3.0).
 
 ## License
