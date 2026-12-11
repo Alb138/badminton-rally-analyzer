@@ -24,10 +24,11 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--pause-s", type=float, default=20.0)
+    parser.add_argument("--limit", type=int, default=None, help="only the first N matches (smoke runs)")
     args = parser.parse_args()
 
     splits = load_splits(args.splits)
-    wanted = sorted(set(splits["train"]) | set(splits["val"]) | set(splits["test"]))
+    wanted = sorted(set(splits["train"]) | set(splits["val"]) | set(splits["test"]))[: args.limit]
     matches = pd.read_csv(args.annotations / "match.csv").set_index("video")
     strokes = load_shuttleset_strokes(args.annotations)
     ann_fps = {m: annotation_fps(g) for m, g in strokes[strokes["match_id"].isin(wanted)].groupby("match_id")}

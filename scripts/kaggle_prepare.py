@@ -6,20 +6,40 @@ Writes:
 - data/kaggle_upload/: a copy of the raw NYCU Professional/ videos and labels (~1.3 GB, train
   and val matches only) plus dataset-metadata.json for a private dataset. The training kernels
   rebuild their caches from these videos on Kaggle, which is far smaller to upload than the caches.
-- outputs/kaggle_push/{tracknet,yolo}/: kernel script + kernel-metadata.json for `kaggle kernels push`.
+- outputs/kaggle_push/<run>/: kernel script + kernel-metadata.json for `kaggle kernels push`, pinned to the
+  current commit (Phase 2: tracknet, yolo; Phase 3: videos, strokes).
 See docs/training.md.
 """
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 DATASET = "badminton-nycu-professional"
-KERNELS = {"tracknet": "tracknet_kernel.py", "yolo": "yolo_kernel.py"}
 # GPU T4 x2: Kaggle's default GPU queue stalled for 6-9 h twice; T4 x2 started at once. Our code uses one GPU.
 ACCELERATOR = "NvidiaTeslaT4"
+
+
+@dataclass(frozen=True)
+class Kernel:
+    code_file: str
+    slug: str
+    gpu: bool
+    datasets: tuple[str, ...] = ()  # private datasets it reads (slugs, without the owner)
+    reads: tuple[str, ...] = ()  # other kernels whose outputs it reads (slugs, without the owner)
+
+
+KERNELS = {
+    "tracknet": Kernel("tracknet_kernel.py", "badminton-tracknet-train", gpu=True, datasets=(DATASET,)),
+    "yolo": Kernel("yolo_kernel.py", "badminton-yolo-train", gpu=True, datasets=(DATASET,)),
+    "videos": Kernel("videos_kernel.py", "badminton-shuttleset-videos", gpu=False),
+    "strokes": Kernel("strokes_kernel.py", "badminton-shuttleset-strokes", gpu=True,
+                      reads=("badminton-shuttleset-videos",)),
+}
 
 
 def git(args: list[str]) -> str:
@@ -34,6 +54,7 @@ def main() -> int:
                         default=Path("data/raw/nycu/TrackNetV2/TrackNetV2/Professional"))
     parser.add_argument("--upload", type=Path, default=Path("data/kaggle_upload"))
     parser.add_argument("--out", type=Path, default=Path("outputs/kaggle_push"))
+    parser.add_argument("--kernels", nargs="*", choices=None, help="only these runs (default: all)")
     parser.add_argument("--dataset", action="store_true",
                         help="also stage the ~1.3 GB upload folder (only needed once, before `datasets create`)")
     args = parser.parse_args()
@@ -52,23 +73,28 @@ def main() -> int:
         size_gb = sum(f.stat().st_size for f in staged.rglob("*") if f.is_file()) / 1e9
         print(f"{args.upload} ready: {size_gb:.2f} GB  ->  {dataset_id} (private)")
 
-    for name, code_file in KERNELS.items():
-        src = Path("kaggle") / name / code_file
+    suffix = "-smoke" if args.smoke else ""
+    for name in args.kernels or list(KERNELS):
+        k = KERNELS[name]
         dst = args.out / name
         dst.mkdir(parents=True, exist_ok=True)
-        code = src.read_text(encoding="utf-8")
-        code = code.replace('REF = "phase-2"', f'REF = "{commit}"', 1)
+        code = (Path("kaggle") / name / k.code_file).read_text(encoding="utf-8")
+        code = re.sub(r'^REF = "[^"]*"', f'REF = "{commit}"', code, count=1, flags=re.M)
         if args.smoke:
             code = code.replace("SMOKE = False", "SMOKE = True", 1)
-        (dst / code_file).write_text(code, encoding="utf-8")
-        slug = f"badminton-{name}-train" + ("-smoke" if args.smoke else "")
-        (dst / "kernel-metadata.json").write_text(json.dumps({
-            "id": f"{args.username}/{slug}", "title": slug, "code_file": code_file, "language": "python",
-            "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
-            "machine_shape": ACCELERATOR,
-            "dataset_sources": [dataset_id], "competition_sources": [], "kernel_sources": [],
-        }, indent=2), encoding="utf-8")
-        print(f"{dst}  ->  {args.username}/{slug} (code {commit[:7]})")
+        (dst / k.code_file).write_text(code, encoding="utf-8")
+        slug = k.slug + suffix
+        meta = {
+            "id": f"{args.username}/{slug}", "title": slug, "code_file": k.code_file, "language": "python",
+            "kernel_type": "script", "is_private": True, "enable_gpu": k.gpu, "enable_internet": True,
+            "dataset_sources": [f"{args.username}/{d}" for d in k.datasets], "competition_sources": [],
+            "kernel_sources": [f"{args.username}/{r}{suffix}" for r in k.reads],
+        }
+        if k.gpu:
+            meta["machine_shape"] = ACCELERATOR
+        (dst / "kernel-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        gpu = f" --accelerator {ACCELERATOR}" if k.gpu else ""
+        print(f"{dst}  ->  {args.username}/{slug} (code {commit[:7]}); push: kaggle kernels push -p {dst}{gpu}")
     return 0
 
 
