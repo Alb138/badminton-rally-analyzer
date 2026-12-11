@@ -11,7 +11,9 @@ Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-1
 
 ## Shuttle tracking results
 
-All three trackers are scored with the TrackNetV2/V3 protocol (10 px tolerance at 1280×720) on the NYCU dataset's official test matches (broadcast) and its amateur matches. Speed is measured end to end on an RTX 3050 Laptop GPU.
+All three trackers are scored identically, using TrackNetV3's per-frame rules and tolerance (10 px at 1280×720). The test data is the NYCU dataset's official test matches (broadcast) and its amateur matches.
+
+Unlike TrackNetV3's published evaluation (F1 98.56%), we use the original labels and every frame of each rally. So the numbers compare the three trackers fairly with each other, not with the paper. Speed is measured end to end on an RTX 3050 Laptop GPU.
 
 | Tracker | Broadcast F1 | Amateur F1 | Speed |
 | --- | --- | --- | --- |
@@ -21,7 +23,15 @@ All three trackers are scored with the TrackNetV2/V3 protocol (10 px tolerance a
 
 \*TrackNetV3's training data most likely included the amateur matches.
 
-The single-frame detector often puts a confident box on the wrong small object, especially in a new venue; seeing three frames at once fixes that. Full tables, error breakdown and caveats: [`docs/results/tracking.md`](docs/results/tracking.md). How the models were trained (Kaggle, free tier): [`docs/training.md`](docs/training.md).
+Our multi-frame model matches the pretrained TrackNetV3 on broadcast footage (the 0.005 gap is within noise) while running about 8× faster. It also holds up on amateur footage it never saw in training.
+
+The single-frame YOLO does worse, for two reasons:
+- **One fixed spot in one broadcast venue:** most of its broadcast errors come from a single match, where it mistakes that spot for the shuttle. Without that match it scores 0.883.
+- **A new venue:** it collapses on the amateur footage.
+
+The models also differ in architecture, input resolution and training data, so this doesn't isolate "multi-frame" as the cause.
+
+Full tables, per-match scores, error breakdown and caveats: [`docs/results/tracking.md`](docs/results/tracking.md). How the models were trained (Kaggle, free tier): [`docs/training.md`](docs/training.md).
 
 ## Pipeline
 
