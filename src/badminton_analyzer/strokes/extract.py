@@ -1,4 +1,5 @@
 """Turn one match video plus its labelled strokes into hitter pose sequences and hitter clips."""
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -7,7 +8,8 @@ import pandas as pd
 from badminton_analyzer.pose import PersonDetection, PoseEstimator
 from badminton_analyzer.strokes.features import crop_square
 from badminton_analyzer.strokes.hitter import pick_hitter, track_hitter
-from badminton_analyzer.strokes.store import save_match
+from badminton_analyzer.strokes.rallies import shift_to_clip
+from badminton_analyzer.strokes.store import merge_matches, save_match
 from badminton_analyzer.strokes.table import CLIP_STRIDE, N_SAMPLES, video_frame, window_frames
 from badminton_analyzer.video_io import iter_frames, read_video_meta
 
@@ -35,6 +37,44 @@ def _groups(windows: list[np.ndarray]) -> list[list[int]]:
             groups.append([i])
         end = max(end, int(windows[i][-1])) if len(groups[-1]) > 1 else int(windows[i][-1])
     return groups
+
+
+def extract_from_clips(manifest: pd.DataFrame, clips_dir: Path, table: pd.DataFrame, estimator: PoseEstimator,
+                       out_dir: Path, batch: int = 16) -> pd.DataFrame:
+    """Extract strokes from per-rally clips (rally_manifest.csv) into one stroke file per match.
+
+    Label frames are shifted by each clip's start time; rallies whose clip is missing are counted.
+    Returns one report row per match.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for match_id, rallies in manifest.groupby("match_id", sort=True):
+        strokes = table[table["match_id"] == match_id]
+        parts_dir = out_dir / f"_parts_{match_id}"
+        counts = {"kept": 0, "no_location": 0, "no_hitter": 0, "short_video": 0, "no_clip": 0}
+        parts, missing = [], 0
+        for r in rallies.itertuples(index=False):
+            rally = strokes[(strokes["set_id"] == r.set_id) & (strokes["rally"] == r.rally)]
+            if r.status != "ok":
+                missing += 1
+                counts["no_clip"] += len(rally)
+                continue
+            if rally.empty:
+                continue
+            part = parts_dir / f"{r.set_id}_{r.rally}"
+            for key, n in extract_match(Path(clips_dir) / r.file, shift_to_clip(rally, r.start_s), estimator,
+                                        part, batch).items():
+                counts[key] += n
+            parts.append(part)
+        if parts:
+            merge_matches(parts, out_dir / match_id)
+        else:
+            save_match(out_dir / match_id, strokes.iloc[0:0], np.zeros((0, N_SAMPLES, 17, 3)),
+                       np.zeros((0, N_SAMPLES, 4)), [])
+        shutil.rmtree(parts_dir, ignore_errors=True)
+        rows.append({"match_id": match_id, "rallies": len(rallies), "rallies_missing": missing, **counts})
+    return pd.DataFrame(rows)
 
 
 def extract_match(video_path: Path, table: pd.DataFrame, estimator: PoseEstimator, out_path: Path,

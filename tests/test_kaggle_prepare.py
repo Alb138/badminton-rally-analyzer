@@ -25,25 +25,33 @@ def test_kernels_are_pinned_to_the_current_commit(tmp_path):
 def prepare(tmp_path, *extra):
     subprocess.run([sys.executable, "scripts/kaggle_prepare.py", "--username", "someone", "--out", str(tmp_path), *extra],
                    cwd=ROOT, check=True, capture_output=True, text=True)
-    return {name: json.loads((tmp_path / name / "kernel-metadata.json").read_text(encoding="utf-8"))
-            for name in ("videos", "strokes")}
+    return json.loads((tmp_path / "strokes" / "kernel-metadata.json").read_text(encoding="utf-8"))
 
 
-def test_phase3_kernels_chain_and_pin(tmp_path):
+def test_strokes_kernel_reads_the_rally_clip_dataset(tmp_path):
+    # YouTube blocks Kaggle, so the rally clips are uploaded as a private dataset and read from there.
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     meta = prepare(tmp_path)
-    videos, strokes = meta["videos"], meta["strokes"]
-    # Downloading needs internet but no GPU quota; extraction reads the download run's output.
-    assert videos["id"] == "someone/badminton-shuttleset-videos" and videos["enable_gpu"] is False
-    assert videos["enable_internet"] is True and "machine_shape" not in videos
-    assert strokes["enable_gpu"] is True and strokes["kernel_sources"] == ["someone/badminton-shuttleset-videos"]
-    assert strokes["dataset_sources"] == [] and strokes["is_private"] is True
-    for name, code_file in (("videos", "videos_kernel.py"), ("strokes", "strokes_kernel.py")):
-        code = (tmp_path / name / code_file).read_text(encoding="utf-8")
-        assert f'REF = "{head}"' in code and "source_commit.txt" in code
+    assert meta["id"] == "someone/badminton-shuttleset-strokes" and meta["enable_gpu"] is True
+    assert meta["dataset_sources"] == ["someone/badminton-shuttleset-rallies"] and meta["kernel_sources"] == []
+    code = (tmp_path / "strokes" / "strokes_kernel.py").read_text(encoding="utf-8")
+    assert f'REF = "{head}"' in code and "source_commit.txt" in code and "resolve_clip_paths" in code
+    assert not (tmp_path / "videos").exists()  # the YouTube-on-Kaggle download run is retired
 
 
-def test_smoke_strokes_reads_smoke_videos(tmp_path):
+def test_smoke_strokes_kernel_is_cheap(tmp_path):
     meta = prepare(tmp_path, "--smoke")
-    assert meta["strokes"]["kernel_sources"] == ["someone/badminton-shuttleset-videos-smoke"]
-    assert "SMOKE = True" in (tmp_path / "videos" / "videos_kernel.py").read_text(encoding="utf-8")
+    assert meta["id"] == "someone/badminton-shuttleset-strokes-smoke"
+    assert meta["dataset_sources"] == ["someone/badminton-shuttleset-rallies"]
+    assert "SMOKE = True" in (tmp_path / "strokes" / "strokes_kernel.py").read_text(encoding="utf-8")
+
+
+def test_rallies_dataset_metadata_is_private_and_copies_nothing(tmp_path):
+    clips = tmp_path / "rally_clips"
+    clips.mkdir()
+    (clips / "rally_manifest.csv").write_text("match_id\n", encoding="utf-8")
+    subprocess.run([sys.executable, "scripts/kaggle_prepare.py", "--username", "someone", "--out", str(tmp_path / "push"),
+                    "--rallies-dataset", "--rallies-dir", str(clips)], cwd=ROOT, check=True, capture_output=True, text=True)
+    meta = json.loads((clips / "dataset-metadata.json").read_text(encoding="utf-8"))
+    assert meta["id"] == "someone/badminton-shuttleset-rallies" and sorted(p.name for p in clips.iterdir()) == [
+        "dataset-metadata.json", "rally_manifest.csv"]

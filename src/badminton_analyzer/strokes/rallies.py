@@ -1,4 +1,6 @@
 """Rally windows: download only the labelled rallies, and map label frames into each rally clip."""
+from pathlib import Path
+
 import pandas as pd
 
 from badminton_analyzer.strokes.table import annotation_fps
@@ -28,6 +30,30 @@ def section_arg(start_s: float, end_s: float) -> str:
 def clip_name(start_s: float) -> str:
     """File name of a rally clip; matches yt-dlp's output template %(section_start)09.3f.mp4."""
     return f"{start_s:09.3f}.mp4"
+
+
+def resolve_clip_paths(manifest: pd.DataFrame, roots: list[Path]) -> pd.DataFrame:
+    """Point each manifest row at its clip under ``roots``, wherever an upload put the match folders.
+
+    Clips are found by (match folder name, file name), so an extra or missing folder level (as Kaggle
+    sometimes produces when it unpacks a dataset) doesn't matter. Rows whose clip isn't found get
+    status "missing"; an ambiguous match raises.
+    """
+    found: dict[tuple[str, str], list[Path]] = {}
+    for root in map(Path, roots):
+        for p in root.rglob("*.mp4"):
+            found.setdefault((p.parent.name, p.name), []).append(p)
+    out = manifest.copy()
+    files, statuses = [], []
+    for row in out.itertuples(index=False):
+        match_folder, name = Path(row.file).parent.name, Path(row.file).name
+        hits = found.get((match_folder, name), [])
+        if len(hits) > 1:
+            raise ValueError(f"clip {row.file} found more than once: {hits}")
+        files.append(str(hits[0]) if hits else row.file)
+        statuses.append(row.status if hits else "missing")
+    out["file"], out["status"] = files, statuses
+    return out
 
 
 def shift_to_clip(table: pd.DataFrame, start_s: float) -> pd.DataFrame:

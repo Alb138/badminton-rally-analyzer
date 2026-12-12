@@ -1,16 +1,15 @@
 """Kaggle GPU kernel: extract hitter pose sequences and hitter clips for every labelled ShuttleSet stroke.
 
-Reads the videos kernel's output (kernel_sources) and writes /kaggle/working/strokes/<match>.npz/.csv
-plus extract_report.csv. Pushed with the Kaggle CLI.
+Reads the private rally-clip dataset (uploaded from scripts/download_rally_clips.py; YouTube blocks
+downloads from Kaggle) and writes /kaggle/working/strokes/<match>.npz/.csv plus extract_report.csv.
+Pushed with the Kaggle CLI.
 """
-import glob
-import os
 import subprocess
 import sys
 
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
 REF = "main"  # scripts/kaggle_prepare.py replaces this with the exact commit to run
-SMOKE = False  # True: reads the smoke videos run (2 matches)
+SMOKE = False  # True: only the first 2 matches, to check the run cheaply
 ANNOTATIONS = "https://codeload.github.com/wywyWang/CoachAI-Projects/tar.gz/main"
 BATCH = 32
 
@@ -28,9 +27,21 @@ sh(f"{sys.executable} -c \"import torch; print('torch', torch.__version__, 'cuda
 sh(f"mkdir -p /tmp/shuttleset && curl -sL {ANNOTATIONS} | tar xz -C /tmp/shuttleset --strip-components=2 "
    "--wildcards '*/ShuttleSet/*'")
 
-[report] = glob.glob("/kaggle/input/**/videos_report.csv", recursive=True)
-videos = os.path.join(os.path.dirname(report), "videos")
-sh(f"{sys.executable} /kaggle/working/repo/scripts/extract_strokes.py --videos '{videos}' --report '{report}' "
+# Find the manifest and point every row at its clip, whatever folder layout Kaggle unpacked.
+sh(f"""{sys.executable} - <<'EOF'
+import glob, pandas as pd
+from badminton_analyzer.strokes.rallies import resolve_clip_paths
+[manifest] = glob.glob("/kaggle/input/**/rally_manifest.csv", recursive=True)
+m = resolve_clip_paths(pd.read_csv(manifest), ["/kaggle/input"])
+print("clips found:", (m["status"] == "ok").sum(), "of", len(m))
+m.to_csv("/tmp/rally_manifest.csv", index=False)
+EOF""")
+only = ""
+if SMOKE:
+    import pandas as pd
+
+    only = "--matches " + " ".join(sorted(pd.read_csv("/tmp/rally_manifest.csv")["match_id"].unique())[:2])
+sh(f"{sys.executable} /kaggle/working/repo/scripts/extract_strokes.py --clips-manifest /tmp/rally_manifest.csv "
    f"--annotations /tmp/shuttleset/set --splits /kaggle/working/repo/configs/splits/shuttleset.json "
-   f"--class-map /kaggle/working/repo/configs/shot_classes.yaml --out /kaggle/working/strokes --batch {BATCH}")
+   f"--class-map /kaggle/working/repo/configs/shot_classes.yaml --out /kaggle/working/strokes --batch {BATCH} {only}")
 sh("rm -rf /kaggle/working/repo")

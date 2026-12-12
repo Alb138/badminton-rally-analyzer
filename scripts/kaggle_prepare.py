@@ -7,7 +7,7 @@ Writes:
   and val matches only) plus dataset-metadata.json for a private dataset. The training kernels
   rebuild their caches from these videos on Kaggle, which is far smaller to upload than the caches.
 - outputs/kaggle_push/<run>/: kernel script + kernel-metadata.json for `kaggle kernels push`, pinned to the
-  current commit (Phase 2: tracknet, yolo; Phase 3: videos, strokes).
+  current commit (Phase 2: tracknet, yolo; Phase 3: strokes).
 See docs/training.md.
 """
 import argparse
@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DATASET = "badminton-nycu-professional"
+RALLIES = "badminton-shuttleset-rallies"  # rally clips from scripts/download_rally_clips.py
 # GPU T4 x2: Kaggle's default GPU queue stalled for 6-9 h twice; T4 x2 started at once. Our code uses one GPU.
 ACCELERATOR = "NvidiaTeslaT4"
 
@@ -36,9 +37,8 @@ class Kernel:
 KERNELS = {
     "tracknet": Kernel("tracknet_kernel.py", "badminton-tracknet-train", gpu=True, datasets=(DATASET,)),
     "yolo": Kernel("yolo_kernel.py", "badminton-yolo-train", gpu=True, datasets=(DATASET,)),
-    "videos": Kernel("videos_kernel.py", "badminton-shuttleset-videos", gpu=False),
-    "strokes": Kernel("strokes_kernel.py", "badminton-shuttleset-strokes", gpu=True,
-                      reads=("badminton-shuttleset-videos",)),
+    # YouTube blocks downloads from Kaggle, so the rally clips come from a private dataset uploaded from Wi-Fi.
+    "strokes": Kernel("strokes_kernel.py", "badminton-shuttleset-strokes", gpu=True, datasets=(RALLIES,)),
 }
 
 
@@ -55,6 +55,9 @@ def main() -> int:
     parser.add_argument("--upload", type=Path, default=Path("data/kaggle_upload"))
     parser.add_argument("--out", type=Path, default=Path("outputs/kaggle_push"))
     parser.add_argument("--kernels", nargs="*", choices=None, help="only these runs (default: all)")
+    parser.add_argument("--rallies-dataset", action="store_true",
+                        help="write the private dataset metadata into --rallies-dir (nothing is copied)")
+    parser.add_argument("--rallies-dir", type=Path, default=Path("data/rally_clips"))
     parser.add_argument("--dataset", action="store_true",
                         help="also stage the ~1.3 GB upload folder (only needed once, before `datasets create`)")
     args = parser.parse_args()
@@ -73,6 +76,11 @@ def main() -> int:
         size_gb = sum(f.stat().st_size for f in staged.rglob("*") if f.is_file()) / 1e9
         print(f"{args.upload} ready: {size_gb:.2f} GB  ->  {dataset_id} (private)")
 
+    if args.rallies_dataset:
+        (args.rallies_dir / "dataset-metadata.json").write_text(json.dumps(
+            {"title": RALLIES, "id": f"{args.username}/{RALLIES}", "licenses": [{"name": "other"}]}, indent=2),
+            encoding="utf-8")
+        print(f"{args.rallies_dir} ready  ->  {args.username}/{RALLIES} (private)")
     suffix = "-smoke" if args.smoke else ""
     for name in args.kernels or list(KERNELS):
         k = KERNELS[name]

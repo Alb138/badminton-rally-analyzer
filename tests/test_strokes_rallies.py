@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -41,3 +43,31 @@ def test_merge_matches_concatenates_parts_without_reencoding(tmp_path):
     t, kp, boxes, clip = load_match(merged)
     assert t["stroke_id"].tolist() == ["s1", "s2", "s3"] and kp.shape[0] == 3 and kp[2, 0, 0, 0] == 2
     assert abs(int(clip(2).mean()) - 100) <= 2 and abs(int(clip(0).mean()) - 50) <= 2
+
+
+def manifest(*files):
+    return pd.DataFrame([{"match_id": f.split("/")[0], "file": f, "status": "ok"} for f in files])
+
+
+def test_resolve_clip_paths_with_match_folders_kept(tmp_path):
+    from badminton_analyzer.strokes.rallies import resolve_clip_paths
+    for f in ("A/00010.000.mp4", "B/00010.000.mp4"):
+        (tmp_path / "ds" / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "ds" / f).write_bytes(b"x")
+    out = resolve_clip_paths(manifest("A/00010.000.mp4", "B/00010.000.mp4"), [tmp_path / "ds"])
+    assert [Path(p).relative_to(tmp_path).as_posix() for p in out["file"]] == ["ds/A/00010.000.mp4", "ds/B/00010.000.mp4"]
+
+
+def test_resolve_clip_paths_under_an_extra_folder_level(tmp_path):
+    from badminton_analyzer.strokes.rallies import resolve_clip_paths
+    clip = tmp_path / "input" / "rallies" / "A" / "00010.000.mp4"
+    clip.parent.mkdir(parents=True)
+    clip.write_bytes(b"x")
+    out = resolve_clip_paths(manifest("A/00010.000.mp4"), [tmp_path / "input"])
+    assert Path(out["file"].iloc[0]) == clip
+
+
+def test_resolve_clip_paths_marks_missing_clips(tmp_path):
+    from badminton_analyzer.strokes.rallies import resolve_clip_paths
+    out = resolve_clip_paths(manifest("A/00010.000.mp4"), [tmp_path])
+    assert out["status"].iloc[0] == "missing"

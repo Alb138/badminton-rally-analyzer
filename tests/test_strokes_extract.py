@@ -67,3 +67,23 @@ def test_store_roundtrip_without_pickle(tmp_path):
     assert t["stroke_id"].tolist() == table["stroke_id"].tolist()
     assert np.allclose(kp2, kp, atol=1e-2) and np.allclose(boxes2, boxes, atol=1e-2)
     assert abs(int(clip(0)[3].mean()) - 103) <= 2  # JPEG is lossy, but close
+
+
+def test_extract_from_clips_shifts_labels_and_merges_per_match(tmp_path):
+    from badminton_analyzer.strokes.extract import extract_from_clips
+    clips = tmp_path / "clips"
+    for start in ("00010.000.mp4", "00050.000.mp4"):
+        make_video(clips / "M" / start, n_frames=60, size=(1280, 720), fps=25.0)
+    manifest = pd.DataFrame([
+        {"match_id": "M", "set_id": "set1", "rally": 1, "start_s": 10.0, "file": "M/00010.000.mp4", "status": "ok"},
+        {"match_id": "M", "set_id": "set1", "rally": 2, "start_s": 50.0, "file": "M/00050.000.mp4", "status": "ok"},
+        {"match_id": "M", "set_id": "set1", "rally": 3, "start_s": 90.0, "file": "M/00090.000.mp4", "status": "missing"},
+    ])
+    table = stroke_rows([(280, 640, 600), (1280, 640, 600), (2280, 640, 600)])  # 1.2 s into rallies 1, 2, 3
+    table["rally"] = [1, 2, 3]
+    report = extract_from_clips(manifest, clips, table, FakeTwoPeople(), tmp_path / "strokes")
+    row = report.set_index("match_id").loc["M"]
+    assert (row["kept"], row["rallies"], row["rallies_missing"]) == (2, 3, 1)
+    t, kp, boxes, clip = load_match(tmp_path / "strokes" / "M")
+    assert t["stroke_id"].tolist() == ["M|set1|1|1", "M|set1|1|2"] and kp.shape[0] == 2
+    assert not list((tmp_path / "strokes").glob("_parts*"))  # per-rally temp files are cleaned up
