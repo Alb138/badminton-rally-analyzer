@@ -7,7 +7,7 @@ Writes:
   and val matches only) plus dataset-metadata.json for a private dataset. The training kernels
   rebuild their caches from these videos on Kaggle, which is far smaller to upload than the caches.
 - outputs/kaggle_push/<run>/: kernel script + kernel-metadata.json for `kaggle kernels push`, pinned to the
-  current commit (Phase 2: tracknet, yolo; Phase 3: strokes).
+  current commit (Phase 2: tracknet, yolo; Phase 3: strokes, shot_pose, shot_video).
 See docs/training.md.
 """
 import argparse
@@ -39,6 +39,10 @@ KERNELS = {
     "yolo": Kernel("yolo_kernel.py", "badminton-yolo-train", gpu=True, datasets=(DATASET,)),
     # YouTube blocks downloads from Kaggle, so the rally clips come from a private dataset uploaded from Wi-Fi.
     "strokes": Kernel("strokes_kernel.py", "badminton-shuttleset-strokes", gpu=True, datasets=(RALLIES,)),
+    "shot_pose": Kernel("shot_pose_kernel.py", "badminton-shot-pose-train", gpu=True,
+                        reads=("badminton-shuttleset-strokes",)),
+    "shot_video": Kernel("shot_video_kernel.py", "badminton-shot-video-train", gpu=True,
+                         reads=("badminton-shuttleset-strokes",)),
 }
 
 

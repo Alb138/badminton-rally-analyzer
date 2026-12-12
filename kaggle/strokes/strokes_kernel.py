@@ -4,12 +4,14 @@ Reads the private rally-clip dataset (uploaded from scripts/download_rally_clips
 downloads from Kaggle) and writes /kaggle/working/strokes/<match>.npz/.csv plus extract_report.csv.
 Pushed with the Kaggle CLI.
 """
+import json
+import shlex
 import subprocess
 import sys
 
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
 REF = "main"  # scripts/kaggle_prepare.py replaces this with the exact commit to run
-SMOKE = False  # True: only the first 2 matches, to check the run cheaply
+SMOKE = False  # True: one match per split, to check the run (and time it) cheaply
 ANNOTATIONS = "https://codeload.github.com/wywyWang/CoachAI-Projects/tar.gz/main"
 BATCH = 32
 
@@ -37,10 +39,13 @@ print("clips found:", (m["status"] == "ok").sum(), "of", len(m))
 m.to_csv("/tmp/rally_manifest.csv", index=False)
 EOF""")
 only = ""
-if SMOKE:
+if SMOKE:  # one match per split, so the training smoke runs downstream have a val and a test match
     import pandas as pd
 
-    only = "--matches " + " ".join(sorted(pd.read_csv("/tmp/rally_manifest.csv")["match_id"].unique())[:2])
+    have = set(pd.read_csv("/tmp/rally_manifest.csv")["match_id"])
+    with open("/kaggle/working/repo/configs/splits/shuttleset.json", encoding="utf-8") as f:
+        splits = json.load(f)
+    only = "--matches " + " ".join(shlex.quote(sorted(set(splits[s]) & have)[0]) for s in ("train", "val", "test"))
 sh(f"{sys.executable} /kaggle/working/repo/scripts/extract_strokes.py --clips-manifest /tmp/rally_manifest.csv "
    f"--annotations /tmp/shuttleset/set --splits /kaggle/working/repo/configs/splits/shuttleset.json "
    f"--class-map /kaggle/working/repo/configs/shot_classes.yaml --out /kaggle/working/strokes --batch {BATCH} {only}")

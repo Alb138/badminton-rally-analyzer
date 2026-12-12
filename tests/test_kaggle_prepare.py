@@ -55,3 +55,24 @@ def test_rallies_dataset_metadata_is_private_and_copies_nothing(tmp_path):
     meta = json.loads((clips / "dataset-metadata.json").read_text(encoding="utf-8"))
     assert meta["id"] == "someone/badminton-shuttleset-rallies" and sorted(p.name for p in clips.iterdir()) == [
         "dataset-metadata.json", "rally_manifest.csv"]
+
+
+def test_shot_training_kernels_read_the_strokes_run(tmp_path):
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    prepare(tmp_path)
+    for name, code_file in (("shot_pose", "shot_pose_kernel.py"), ("shot_video", "shot_video_kernel.py")):
+        meta = json.loads((tmp_path / name / "kernel-metadata.json").read_text(encoding="utf-8"))
+        assert meta["id"] == f"someone/badminton-{name.replace('_', '-')}-train" and meta["enable_gpu"] is True
+        assert meta["kernel_sources"] == ["someone/badminton-shuttleset-strokes"] and meta["dataset_sources"] == []
+        code = (tmp_path / name / code_file).read_text(encoding="utf-8")
+        assert f'REF = "{head}"' in code and "source_commit.txt" in code and "train_shots.py" in code
+    smoke = tmp_path / "smoke"
+    prepare(smoke, "--smoke")
+    meta = json.loads((smoke / "shot_video" / "kernel-metadata.json").read_text(encoding="utf-8"))
+    assert meta["kernel_sources"] == ["someone/badminton-shuttleset-strokes-smoke"]
+
+
+def test_smoke_strokes_covers_one_match_per_split_and_quotes_names():
+    # The training smoke runs need a val and a test match too; ShuttleSet names contain spaces.
+    code = (ROOT / "kaggle" / "strokes" / "strokes_kernel.py").read_text(encoding="utf-8")
+    assert '("train", "val", "test")' in code and "shlex.quote" in code

@@ -65,12 +65,12 @@ def render(summaries: list[dict], splits: list[str]) -> str:
     return "\n".join(lines)
 
 
-def write_results(out: Path, block: str) -> None:
+def write_results(out: Path, block: str, template: str = TEMPLATE) -> None:
     """Replace the text between the results markers; anything outside them (analysis, notes) is kept."""
     out = Path(out)
-    text = out.read_text(encoding="utf-8") if out.exists() else TEMPLATE
+    text = out.read_text(encoding="utf-8") if out.exists() else template
     if START not in text or END not in text:
-        text = TEMPLATE + "\n" + text
+        text = template + "\n" + text
     head, rest = text.split(START, 1)
     _, tail = rest.split(END, 1)
     out.parent.mkdir(parents=True, exist_ok=True)
