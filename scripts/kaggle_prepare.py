@@ -63,8 +63,9 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=Path("outputs/kaggle_push"))
     parser.add_argument("--kernels", nargs="*", choices=None, help="only these runs (default: all)")
     parser.add_argument("--rallies-dataset", action="store_true",
-                        help="write the private dataset metadata into --rallies-dir (nothing is copied)")
-    parser.add_argument("--rallies-dir", type=Path, default=Path("data/rally_clips"))
+                        help="write the private dataset metadata into --rallies-upload (nothing is copied)")
+    parser.add_argument("--rallies-upload", type=Path, default=Path("data/rally_upload"),
+                        help="holds rally_clips/ (the download folder, moved in) and the dataset metadata")
     parser.add_argument("--dataset", action="store_true",
                         help="also stage the ~1.3 GB upload folder (only needed once, before `datasets create`)")
     args = parser.parse_args()
@@ -84,10 +85,18 @@ def main() -> int:
         print(f"{args.upload} ready: {size_gb:.2f} GB  ->  {dataset_id} (private)")
 
     if args.rallies_dataset:
-        (args.rallies_dir / "dataset-metadata.json").write_text(json.dumps(
+        # Kaggle unpacks each uploaded folder without its own level, so the match folders go one level down,
+        # inside rally_clips/; uploaded directly, every match's clips would land in one place.
+        clips = args.rallies_upload / "rally_clips"
+        if not (clips / "rally_manifest.csv").exists():
+            parser.error(f"expected {clips}/rally_manifest.csv; move the finished download folder there first "
+                         f"(e.g. move data/rally_clips {clips}), it's a rename, not a copy")
+        (args.rallies_upload / "dataset-metadata.json").write_text(json.dumps(
             {"title": RALLIES, "id": f"{args.username}/{RALLIES}", "licenses": [{"name": "other"}]}, indent=2),
             encoding="utf-8")
-        print(f"{args.rallies_dir} ready  ->  {args.username}/{RALLIES} (private)")
+        size_gb = sum(f.stat().st_size for f in clips.rglob("*") if f.is_file()) / 1e9
+        print(f"{args.rallies_upload} ready: {size_gb:.2f} GB  ->  {args.username}/{RALLIES} (private); upload: "
+              f"kaggle datasets create -p {args.rallies_upload} --dir-mode zip")
     suffix = "-smoke" if args.smoke else ""
     for name in args.kernels or list(KERNELS):
         k = KERNELS[name]

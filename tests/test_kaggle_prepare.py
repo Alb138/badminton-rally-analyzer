@@ -46,15 +46,31 @@ def test_smoke_strokes_kernel_is_cheap(tmp_path):
     assert "SMOKE = True" in (tmp_path / "strokes" / "strokes_kernel.py").read_text(encoding="utf-8")
 
 
-def test_rallies_dataset_metadata_is_private_and_copies_nothing(tmp_path):
-    clips = tmp_path / "rally_clips"
-    clips.mkdir()
-    (clips / "rally_manifest.csv").write_text("match_id\n", encoding="utf-8")
-    subprocess.run([sys.executable, "scripts/kaggle_prepare.py", "--username", "someone", "--out", str(tmp_path / "push"),
-                    "--rallies-dataset", "--rallies-dir", str(clips)], cwd=ROOT, check=True, capture_output=True, text=True)
-    meta = json.loads((clips / "dataset-metadata.json").read_text(encoding="utf-8"))
-    assert meta["id"] == "someone/badminton-shuttleset-rallies" and sorted(p.name for p in clips.iterdir()) == [
-        "dataset-metadata.json", "rally_manifest.csv"]
+def test_rallies_dataset_wraps_the_clips_in_one_folder(tmp_path):
+    # Kaggle unpacks each uploaded folder without its own level; the match folders must sit one level down,
+    # inside a single wrapping folder, or every match's clips would land in one place.
+    upload = tmp_path / "rally_upload"
+    (upload / "rally_clips" / "M").mkdir(parents=True)
+    (upload / "rally_clips" / "rally_manifest.csv").write_text("match_id\n", encoding="utf-8")
+    (upload / "rally_clips" / "M" / "00010.000.mp4").write_bytes(b"x" * 1000)
+    run = subprocess.run([sys.executable, "scripts/kaggle_prepare.py", "--username", "someone", "--out",
+                          str(tmp_path / "push"), "--kernels", "strokes", "--rallies-dataset",
+                          "--rallies-upload", str(upload)], cwd=ROOT, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    meta = json.loads((upload / "dataset-metadata.json").read_text(encoding="utf-8"))
+    assert meta["id"] == "someone/badminton-shuttleset-rallies"
+    assert sorted(p.name for p in upload.iterdir()) == ["dataset-metadata.json", "rally_clips"]
+
+
+def test_rallies_dataset_refuses_an_unwrapped_layout(tmp_path):
+    upload = tmp_path / "rally_upload"
+    (upload / "M").mkdir(parents=True)
+    (upload / "rally_manifest.csv").write_text("match_id\n", encoding="utf-8")
+    run = subprocess.run([sys.executable, "scripts/kaggle_prepare.py", "--username", "someone", "--out",
+                          str(tmp_path / "push"), "--kernels", "strokes", "--rallies-dataset",
+                          "--rallies-upload", str(upload)], cwd=ROOT, capture_output=True, text=True)
+    assert run.returncode != 0 and "rally_clips" in run.stderr
+    assert not (upload / "dataset-metadata.json").exists()
 
 
 def test_shot_training_kernels_read_the_strokes_run(tmp_path):
