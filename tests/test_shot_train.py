@@ -1,0 +1,72 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+
+from badminton_analyzer.shotmodels.metrics import confusion, macro_f1, per_class_f1
+from badminton_analyzer.shotmodels.train import ShotTrainConfig, train_shots
+from badminton_analyzer.shotmodels.video_model import build_video_model
+from tests.test_shotmodels import write_match
+
+
+def test_macro_f1_averages_classes_equally():
+    assert macro_f1(np.array([0, 0, 0, 1]), np.array([0, 0, 0, 0]), 2) == pytest.approx((6 / 7 + 0) / 2)
+
+
+def test_per_class_f1_ignores_classes_absent_from_both():
+    f1 = per_class_f1(np.array([0, 1]), np.array([0, 1]), 3)
+    assert f1[:2] == [1.0, 1.0] and np.isnan(f1[2])
+    assert macro_f1(np.array([0, 1]), np.array([0, 1]), 3) == 1.0
+
+
+def test_confusion_rows_are_true_labels():
+    assert confusion(np.array([0, 1, 1]), np.array([0, 0, 1]), 2).tolist() == [[1, 0], [1, 1]]
+
+
+@pytest.fixture
+def data(tmp_path):
+    for k, m in enumerate(["M1", "M2", "M3"]):
+        write_match(tmp_path / "strokes", m, [0, 1, 2, 3, 4, 5, 6, 7, k], seed=k)
+    splits = tmp_path / "splits.json"
+    splits.write_text(json.dumps({"train": ["M1"], "val": ["M2"], "test": ["M3"]}), encoding="utf-8")
+    return tmp_path / "strokes", splits
+
+
+@pytest.mark.parametrize("model, epochs, max_items, n_test", [("pose", 2, None, 9), ("video", 1, 4, 4)])
+def test_training_writes_checkpoint_metrics_and_predictions(tmp_path, data, model, epochs, max_items, n_test):
+    best = train_shots(ShotTrainConfig(data[0], data[1], tmp_path / "run", model=model, epochs=epochs, batch_size=4,
+                                       num_workers=0, amp=False, device="cpu", pretrained=False,
+                                       max_items=max_items))
+    assert best.exists()
+    metrics = pd.read_csv(tmp_path / "run" / "metrics.csv")
+    assert list(metrics.columns) == ["epoch", "train_loss", "val_macro_f1", "val_accuracy", "seconds"]
+    assert len(metrics) == epochs
+    p = pd.read_csv(tmp_path / "run" / "predictions_test.csv")
+    assert len(p) == n_test and set(p.columns) >= {"stroke_id", "match_id", "label", "pred", "p_0", "p_7"}
+    assert np.allclose(p[[f"p_{k}" for k in range(8)]].sum(axis=1), 1.0, atol=1e-4)
+    assert (tmp_path / "run" / "predictions_val.csv").exists()
+    assert json.loads((tmp_path / "run" / "config.json").read_text(encoding="utf-8"))["model"] == model
+
+
+def test_resumes_from_last_checkpoint(tmp_path, data):
+    cfg = dict(data_dir=data[0], splits_path=data[1], out_dir=tmp_path / "run", model="pose", batch_size=4,
+               num_workers=0, amp=False, device="cpu")
+    train_shots(ShotTrainConfig(**cfg, epochs=1))
+    train_shots(ShotTrainConfig(**cfg, epochs=2))
+    assert pd.read_csv(tmp_path / "run" / "metrics.csv")["epoch"].tolist() == [1, 2]
+
+
+def test_video_model_runs_untrained_on_cpu():
+    m = build_video_model(pretrained=False).eval()
+    with torch.no_grad():
+        assert m(torch.zeros(1, 3, 16, 112, 112)).shape == (1, 8)
+
+
+def test_overlapping_splits_refused(tmp_path, data):
+    leaky = tmp_path / "leaky.json"
+    leaky.write_text(json.dumps({"train": ["M1", "M2"], "val": ["M2"], "test": ["M3"]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="M2"):
+        train_shots(ShotTrainConfig(data[0], leaky, tmp_path / "r", model="pose", epochs=1, num_workers=0,
+                                    device="cpu"))
