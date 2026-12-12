@@ -63,6 +63,19 @@ def _merge_shuttle(frames: pd.DataFrame, shuttle: pd.DataFrame) -> pd.DataFrame:
     return frames
 
 
+def build_frames_table(video_path: Path, calibration: CourtCalibration, tracker: ShuttleTracker,
+                       pose: PoseEstimator, cfg: PipelineConfig) -> pd.DataFrame:
+    """Per-frame table: shuttle from the tracker, players (boxes, keypoints, court positions) from pose."""
+    video_path = Path(video_path)
+    shuttle = tracker.track(video_path)  # first: the stage most likely to reject an input
+    frames = extract_players(
+        video_path, pose, calibration, float(cfg.pose["side_margin_m"]), float(cfg.pose["end_margin_m"])
+    )
+    frames = _merge_shuttle(frames, shuttle)
+    validate_frames(frames)
+    return frames
+
+
 def run_pipeline(
     video_path: Path,
     calibration: CourtCalibration,
@@ -76,12 +89,7 @@ def run_pipeline(
     meta = read_video_meta(video_path)
     fps = meta.fps or 30.0
 
-    shuttle = tracker.track(video_path)  # first: the stage most likely to reject an input
-    frames = extract_players(
-        video_path, pose, calibration, float(cfg.pose["side_margin_m"]), float(cfg.pose["end_margin_m"])
-    )
-    frames = _merge_shuttle(frames, shuttle)
-    validate_frames(frames)
+    frames = build_frames_table(video_path, calibration, tracker, pose, cfg)
     hits = detect_hits(frames, fps, meta.height, cfg.hits)
     shots = build_shots_table(frames, hits, shot_classifier.classify(video_path, frames, hits))
     validate_shots(shots)

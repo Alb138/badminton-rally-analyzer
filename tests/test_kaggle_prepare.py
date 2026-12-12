@@ -76,3 +76,17 @@ def test_smoke_strokes_covers_one_match_per_split_and_quotes_names():
     # The training smoke runs need a val and a test match too; ShuttleSet names contain spaces.
     code = (ROOT / "kaggle" / "strokes" / "strokes_kernel.py").read_text(encoding="utf-8")
     assert '("train", "val", "test")' in code and "shlex.quote" in code
+
+
+def test_hits_kernel_reads_rallies_and_the_trained_tracknet_even_in_smoke(tmp_path):
+    # The TrackNet weights come from the Phase 2 training run's output (no upload); the smoke run must use
+    # those same weights, not a 1-epoch smoke model.
+    for extra, slug in (((), "badminton-hit-eval"), (("--smoke",), "badminton-hit-eval-smoke")):
+        out = tmp_path / slug
+        prepare(out, *extra)
+        meta = json.loads((out / "hits" / "kernel-metadata.json").read_text(encoding="utf-8"))
+        assert meta["id"] == f"someone/{slug}" and meta["enable_gpu"] is True
+        assert meta["dataset_sources"] == ["someone/badminton-shuttleset-rallies"]
+        assert meta["kernel_sources"] == ["someone/badminton-tracknet-train"]
+    code = (tmp_path / "badminton-hit-eval" / "hits" / "hits_kernel.py").read_text(encoding="utf-8")
+    assert "fe5de428c59a2394" in code and "eval_hits.py" in code and "source_commit.txt" in code

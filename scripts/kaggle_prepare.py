@@ -7,7 +7,7 @@ Writes:
   and val matches only) plus dataset-metadata.json for a private dataset. The training kernels
   rebuild their caches from these videos on Kaggle, which is far smaller to upload than the caches.
 - outputs/kaggle_push/<run>/: kernel script + kernel-metadata.json for `kaggle kernels push`, pinned to the
-  current commit (Phase 2: tracknet, yolo; Phase 3: strokes, shot_pose, shot_video).
+  current commit (Phase 2: tracknet, yolo; Phase 3: strokes, shot_pose, shot_video, hits).
 See docs/training.md.
 """
 import argparse
@@ -32,6 +32,7 @@ class Kernel:
     gpu: bool
     datasets: tuple[str, ...] = ()  # private datasets it reads (slugs, without the owner)
     reads: tuple[str, ...] = ()  # other kernels whose outputs it reads (slugs, without the owner)
+    weights_from: tuple[str, ...] = ()  # kernels whose trained weights it reads; never the -smoke versions
 
 
 KERNELS = {
@@ -43,6 +44,8 @@ KERNELS = {
                         reads=("badminton-shuttleset-strokes",)),
     "shot_video": Kernel("shot_video_kernel.py", "badminton-shot-video-train", gpu=True,
                          reads=("badminton-shuttleset-strokes",)),
+    "hits": Kernel("hits_kernel.py", "badminton-hit-eval", gpu=True, datasets=(RALLIES,),
+                   weights_from=("badminton-tracknet-train",)),
 }
 
 
@@ -100,7 +103,8 @@ def main() -> int:
             "id": f"{args.username}/{slug}", "title": slug, "code_file": k.code_file, "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": k.gpu, "enable_internet": True,
             "dataset_sources": [f"{args.username}/{d}" for d in k.datasets], "competition_sources": [],
-            "kernel_sources": [f"{args.username}/{r}{suffix}" for r in k.reads],
+            "kernel_sources": [f"{args.username}/{r}{suffix}" for r in k.reads]
+            + [f"{args.username}/{w}" for w in k.weights_from],
         }
         if k.gpu:
             meta["machine_shape"] = ACCELERATOR
