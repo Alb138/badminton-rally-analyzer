@@ -4,7 +4,7 @@ CLI: badminton-analyze VIDEO --calib CAL.json [--out DIR] [--config configs/pipe
 """
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
@@ -15,7 +15,7 @@ from badminton_analyzer.hits import HitParams, detect_hits
 from badminton_analyzer.pose import PoseEstimator, YoloPoseEstimator, extract_players
 from badminton_analyzer.render import RenderParams, render_video
 from badminton_analyzer.schema import validate_frames, validate_shots
-from badminton_analyzer.shots import ShotClassifier, UnknownShotClassifier, build_shots_table
+from badminton_analyzer.shots import ShotClassifier, build_shots_table
 from badminton_analyzer.stats import rally_stats
 from badminton_analyzer.tracking.base import ShuttleTracker
 from badminton_analyzer.tracking.factory import make_tracker
@@ -28,6 +28,7 @@ class PipelineConfig:
     pose: dict
     hits: HitParams
     render: RenderParams
+    shots: dict = field(default_factory=lambda: {"kind": "unknown"})  # kind: unknown | pose | video, weights
 
 
 @dataclass(frozen=True)
@@ -45,12 +46,15 @@ def load_pipeline_config(path: Path) -> PipelineConfig:
         pose=raw["pose"],
         hits=HitParams(**raw["hits"]),
         render=RenderParams(**raw["render"]),
+        shots=raw.get("shots") or {"kind": "unknown"},
     )
 
 
 def build_default_components(cfg: PipelineConfig) -> tuple[ShuttleTracker, PoseEstimator, ShotClassifier]:
     pose = YoloPoseEstimator(cfg.pose["weights"], conf=float(cfg.pose["conf"]))
-    return make_tracker(cfg.tracker), pose, UnknownShotClassifier()
+    from badminton_analyzer.shotmodels.classifier import make_shot_classifier  # torch-heavy; only when needed
+
+    return make_tracker(cfg.tracker), pose, make_shot_classifier(cfg.shots)
 
 
 def _merge_shuttle(frames: pd.DataFrame, shuttle: pd.DataFrame) -> pd.DataFrame:

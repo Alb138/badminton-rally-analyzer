@@ -2,7 +2,6 @@
 import math
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from badminton_analyzer.court import NET_Y_M, CourtCalibration, calibrate, image_to_court

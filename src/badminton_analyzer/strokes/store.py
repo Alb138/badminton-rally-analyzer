@@ -7,10 +7,11 @@ import numpy as np
 import pandas as pd
 
 CLIP_FRAMES = 16
+JPEG_QUALITY = 90
 
 
 def save_match(path: Path, table: pd.DataFrame, keypoints: np.ndarray, boxes: np.ndarray,
-               clips: list[list[np.ndarray]], quality: int = 90) -> None:
+               clips: list[list[np.ndarray]], quality: int = JPEG_QUALITY) -> None:
     """``clips`` holds CLIP_FRAMES BGR crops per stroke, in the same order as ``table``'s rows."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -98,11 +98,19 @@ class ClipStrokes(_Strokes):
         else:
             top = left = (size - CLIP_PX) // 2
             flip = False
-        frames = frames[:, top:top + CLIP_PX, left:left + CLIP_PX]
-        if flip:
-            frames = frames[:, :, ::-1]
-        x = (frames.astype(np.float32) / 255.0 - KINETICS_MEAN) / KINETICS_STD
-        return np.ascontiguousarray(x.transpose(3, 0, 1, 2)), int(self.labels[index]), self.stroke_ids[index]
+        return clip_input(frames, top, left, flip), int(self.labels[index]), self.stroke_ids[index]
+
+
+def clip_input(frames: np.ndarray, top: int | None = None, left: int | None = None, flip: bool = False) -> np.ndarray:
+    """(16, H, W, 3) RGB uint8 crops -> (3, 16, 112, 112) float32, Kinetics-normalised (centre crop by default)."""
+    size = frames.shape[1]
+    top = (size - CLIP_PX) // 2 if top is None else top
+    left = (size - CLIP_PX) // 2 if left is None else left
+    frames = frames[:, top:top + CLIP_PX, left:left + CLIP_PX]
+    if flip:
+        frames = frames[:, :, ::-1]
+    x = (frames.astype(np.float32) / 255.0 - KINETICS_MEAN) / KINETICS_STD
+    return np.ascontiguousarray(x.transpose(3, 0, 1, 2))
 
 
 def class_weights(labels: np.ndarray, n_classes: int) -> torch.Tensor:

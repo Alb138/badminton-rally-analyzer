@@ -17,3 +17,8 @@ tracker:
 pose: {weights: third_party/weights/yolov8m-pose.pt, conf: 0.3, side_margin_m: 0.75, end_margin_m: 2.0}
 hits: {min_gap_s: 0.25, min_turn_deg: 45.0, max_hitter_dist_frac: 0.12, smooth_window: 3, max_gap_s: 0.1, serve_speed_frac: 0.2, bbox_top_extend: 0.3, merge_same_hitter_s: 0.6}
 render: {trail_length: 8, label_duration_s: 0.7, inset_width_frac: 0.18}
+# Shot type per hit (Phase 3). unknown until a trained model is in models/; then pose or video
+# (docs/results/shots.md compares them; scripts/train_shots.py trains them).
+shots: {kind: unknown}
+# shots: {kind: pose, weights: models/shot_pose_best.pt}
+# shots: {kind: video, weights: models/shot_video_best.pt}
