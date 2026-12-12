@@ -71,3 +71,16 @@ def test_resolve_clip_paths_marks_missing_clips(tmp_path):
     from badminton_analyzer.strokes.rallies import resolve_clip_paths
     out = resolve_clip_paths(manifest("A/00010.000.mp4"), [tmp_path])
     assert out["status"].iloc[0] == "missing"
+
+
+def test_download_order_puts_test_then_val_first():
+    from badminton_analyzer.strokes.rallies import download_order
+    splits = {"train": ["T2", "T1"], "val": ["V1"], "test": ["X2", "X1"]}
+    assert download_order(splits) == ["X1", "X2", "V1", "T1", "T2"]
+
+
+def test_bot_block_is_recognised():
+    from badminton_analyzer.strokes.rallies import is_bot_block
+    assert is_bot_block("ERROR: [youtube] j7_cjmJDYNU: Sign in to confirm you’re not a bot. This helps")
+    assert is_bot_block("ERROR: [youtube] x: Sign in to confirm you're not a bot.")
+    assert not is_bot_block("ERROR: [youtube] x: Video unavailable")

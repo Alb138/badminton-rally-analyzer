@@ -61,3 +61,16 @@ def shift_to_clip(table: pd.DataFrame, start_s: float) -> pd.DataFrame:
     out = table.copy()
     out["frame_num"] = out["frame_num"].astype(float) - start_s * out["ann_fps"].astype(float)
     return out
+
+
+def download_order(splits: dict[str, list[str]]) -> list[str]:
+    """Test matches first, then val, then train: if YouTube cuts the download off, the split is still usable."""
+    order: list[str] = []
+    for name in ("test", "val", "train"):
+        order += [m for m in sorted(splits.get(name, [])) if m not in order]
+    return order
+
+
+def is_bot_block(message: str) -> bool:
+    """YouTube's "Sign in to confirm you're not a bot": this IP address is flagged; retrying now won't help."""
+    return "confirm you" in message and "not a bot" in message
