@@ -87,3 +87,19 @@ def test_extract_from_clips_shifts_labels_and_merges_per_match(tmp_path):
     t, kp, boxes, clip = load_match(tmp_path / "strokes" / "M")
     assert t["stroke_id"].tolist() == ["M|set1|1|1", "M|set1|1|2"] and kp.shape[0] == 2
     assert not list((tmp_path / "strokes").glob("_parts*"))  # per-rally temp files are cleaned up
+
+
+class FakeHalfSize:
+    """The same scene in a 640x360 video: hitter at (320, 300), umpire at (50, 200)."""
+
+    def detect(self, frame):
+        return [det((50, 200), 0.95), det((320, 300))]
+
+
+def test_labelled_locations_are_scaled_to_the_video_size(tmp_path):
+    # ShuttleSet locations are pixels of a 1280x720 frame; a smaller download must still find the hitter.
+    video = make_video(tmp_path / "small.mp4", n_frames=60, size=(640, 360), fps=25.0)
+    counts = extract_match(video, stroke_rows([(30, 640, 600)]), FakeHalfSize(), tmp_path / "out" / "M")
+    assert counts["kept"] == 1
+    _, _, boxes, _ = load_match(tmp_path / "out" / "M")
+    assert np.allclose(boxes[0, 16], [290, 140, 350, 300])  # the hitter's box, not the umpire's

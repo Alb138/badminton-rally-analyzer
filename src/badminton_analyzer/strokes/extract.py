@@ -39,6 +39,9 @@ def _groups(windows: list[np.ndarray]) -> list[list[int]]:
     return groups
 
 
+LABEL_SIZE = (1280, 720)  # ShuttleSet's player locations are pixels of a 1280x720 frame
+
+
 def extract_from_clips(manifest: pd.DataFrame, clips_dir: Path, table: pd.DataFrame, estimator: PoseEstimator,
                        out_dir: Path, batch: int = 16) -> pd.DataFrame:
     """Extract strokes from per-rally clips (rally_manifest.csv) into one stroke file per match.
@@ -80,6 +83,7 @@ def extract_from_clips(manifest: pd.DataFrame, clips_dir: Path, table: pd.DataFr
 def extract_match(video_path: Path, table: pd.DataFrame, estimator: PoseEstimator, out_path: Path,
                   batch: int = 16) -> dict[str, int]:
     meta = read_video_meta(Path(video_path))
+    sx, sy = meta.width / LABEL_SIZE[0], meta.height / LABEL_SIZE[1]  # a download may not be 1280x720
     counts = {"kept": 0, "no_location": 0, "no_hitter": 0, "short_video": 0}
     rows, windows = [], []
     for row in table.itertuples(index=False):
@@ -114,7 +118,7 @@ def extract_match(video_path: Path, table: pd.DataFrame, estimator: PoseEstimato
             # Samples past the last decoded frame repeat the nearest one that was decoded.
             w = np.array([f if f in frames else max(k for k in frames if k <= f) for f in w])
             per_sample = [dets[int(f)] for f in w]
-            anchor = pick_hitter(per_sample[ANCHOR], (row.player_x, row.player_y))
+            anchor = pick_hitter(per_sample[ANCHOR], (row.player_x * sx, row.player_y * sy))
             if anchor is None:
                 counts["no_hitter"] += 1
                 continue
