@@ -36,6 +36,16 @@ def probe(path: Path, expected_s: float) -> tuple[float | None, int | None, str]
     return round(meta.fps, 3), meta.n_frames, "ok" if ok else "too short"
 
 
+def needs_download(path: Path, expected_s: float) -> bool:
+    """True if the clip is missing or broken; a broken one (e.g. left by an interrupted cut) is deleted."""
+    if not path.exists():
+        return True
+    if probe(path, expected_s)[2] == "ok":
+        return False
+    path.unlink()
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--annotations", type=Path, default=Path("data/raw/shuttleset/set"))
@@ -67,7 +77,7 @@ def main() -> int:
     rows, blocked = [], None
     for i, match in enumerate(order, start=1):
         w, folder = by_match[match], args.out / match
-        todo = [r for r in w.itertuples() if not (folder / clip_name(r.start_s)).exists()]
+        todo = [r for r in w.itertuples() if needs_download(folder / clip_name(r.start_s), r.end_s - r.start_s)]
         if todo and not blocked:
             cmd = [sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "-f", FORMAT, "--force-keyframes-at-cuts",
                    "--sleep-requests", "1.5", "--sleep-interval", str(args.section_sleep_s),
