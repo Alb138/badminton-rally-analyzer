@@ -1,6 +1,6 @@
 """Download only the labelled rallies of the ShuttleSet matches, cut frame-exactly (run on your own Wi-Fi).
 
-Usage (about 2.2 GB in total; safe to stop and rerun, finished clips are skipped):
+Usage (about 3 GB in total; safe to stop and rerun, finished clips are skipped):
   uv run python scripts/download_rally_clips.py --annotations data/raw/shuttleset/set --out data/rally_clips
 
 Writes <out>/<match>/<start>.mp4 per rally and <out>/rally_manifest.csv (clip start, frame rate, status),
@@ -24,6 +24,8 @@ from badminton_analyzer.strokes.rallies import clip_name, download_order, is_bot
 from badminton_analyzer.strokes.videos import FORMAT
 from badminton_analyzer.video_io import read_video_meta
 
+HLS_FORMAT = FORMAT + "[protocol^=m3u8]"
+
 
 def probe(path: Path, expected_s: float) -> tuple[float | None, int | None, str]:
     if not path.exists():
@@ -44,6 +46,35 @@ def needs_download(path: Path, expected_s: float) -> bool:
         return False
     path.unlink()
     return True
+
+
+def download_match(url: str, folder: Path, todo: list, section_sleep_s: float,
+                   cookies_from_browser: str | None = None) -> bool:
+    """Fetch the given rallies (objects with start_s/end_s); True if YouTube's bot check stopped it.
+
+    YouTube sometimes refuses one video's direct stream (ffmpeg reports HTTP 403 on every cut) while its HLS
+    stream of the same 720p video works, so after any other failure the clips still missing are fetched over HLS.
+    """
+    for fmt in (FORMAT, HLS_FORMAT):
+        if fmt == HLS_FORMAT:
+            todo = [r for r in todo if needs_download(folder / clip_name(r.start_s), r.end_s - r.start_s)]
+            if not todo:
+                return False
+        cmd = [sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "-f", fmt, "--force-keyframes-at-cuts",
+               "--sleep-requests", "1.5", "--sleep-interval", str(section_sleep_s),
+               "--max-sleep-interval", str(3 * section_sleep_s), "-o", str(folder / "%(section_start)09.3f.%(ext)s")]
+        if cookies_from_browser:
+            cmd += ["--cookies-from-browser", cookies_from_browser]
+        for r in todo:
+            cmd += ["--download-sections", section_arg(r.start_s, r.end_s)]
+        result = subprocess.run([*cmd, url], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if result.returncode == 0:
+            return False
+        message = (result.stderr or result.stdout).strip()
+        print(f"  yt-dlp ({'HLS' if fmt == HLS_FORMAT else 'direct'}): {message.splitlines()[-1:]}", flush=True)
+        if is_bot_block(message):
+            return True
+    return False
 
 
 def main() -> int:
@@ -79,20 +110,8 @@ def main() -> int:
         w, folder = by_match[match], args.out / match
         todo = [r for r in w.itertuples() if needs_download(folder / clip_name(r.start_s), r.end_s - r.start_s)]
         if todo and not blocked:
-            cmd = [sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "-f", FORMAT, "--force-keyframes-at-cuts",
-                   "--sleep-requests", "1.5", "--sleep-interval", str(args.section_sleep_s),
-                   "--max-sleep-interval", str(3 * args.section_sleep_s),
-                   "-o", str(folder / "%(section_start)09.3f.%(ext)s")]
-            if args.cookies_from_browser:
-                cmd += ["--cookies-from-browser", args.cookies_from_browser]
-            for r in todo:
-                cmd += ["--download-sections", section_arg(r.start_s, r.end_s)]
-            result = subprocess.run([*cmd, urls[match]], capture_output=True, text=True, encoding="utf-8", errors="replace")
-            message = (result.stderr or result.stdout).strip()
-            if result.returncode != 0:
-                print(f"  yt-dlp: {message.splitlines()[-1:]}", flush=True)
-                if is_bot_block(message):
-                    blocked = match
+            if download_match(urls[match], folder, todo, args.section_sleep_s, args.cookies_from_browser):
+                blocked = match
         for r in w.itertuples():  # every match is listed, so clips from earlier runs are always in the manifest
             fps, frames, status = probe(folder / clip_name(r.start_s), r.end_s - r.start_s)
             rows.append({"match_id": match, "set_id": r.set_id, "rally": r.rally, "start_s": round(r.start_s, 3),
