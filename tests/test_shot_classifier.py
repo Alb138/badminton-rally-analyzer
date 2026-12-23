@@ -5,7 +5,12 @@ import torch
 from torch import nn
 
 from badminton_analyzer.data.shuttleset import MERGED_CLASSES
-from badminton_analyzer.shotmodels.classifier import PoseShotClassifier, VideoShotClassifier, make_shot_classifier
+from badminton_analyzer.shotmodels.classifier import (
+    PoseShotClassifier,
+    VideoShotClassifier,
+    hitter_window,
+    make_shot_classifier,
+)
 from badminton_analyzer.shotmodels.pose_model import PoseTransformer
 from badminton_analyzer.shots import UnknownShotClassifier
 from tests.helpers import build_frames, make_video
@@ -51,6 +56,19 @@ def test_classifier_says_unknown_without_hitter_keypoints(tmp_path):
     video = make_video(tmp_path / "rally.mp4", n_frames=60)
     labels = PoseShotClassifier(None, model=FixedLogits(0), device="cpu").classify(video, frames, HITS)
     assert labels == ["unknown", "serve", "unknown"]
+
+
+def test_hitter_window_blanks_undetected_frames_of_a_consolidated_table():
+    # A real frame table keeps its float columns in one block, so pandas hands back a read-only view of the
+    # boxes rather than a copy; .copy() consolidates the test table the same way.
+    frames = frames_with_players()
+    frames.loc[frames["frame"] < 30, "near_detected"] = False
+    frames = frames.copy()
+    idx, kpts, boxes = hitter_window(frames, hit_frame=30, hitter="near", fps=30.0)
+    missing = idx < 30
+    assert missing.any() and (~missing).any()
+    assert np.isnan(boxes[missing]).all() and np.isnan(kpts[missing]).all()
+    assert not np.isnan(boxes[~missing]).any()
 
 
 def test_video_classifier_crops_clips_from_the_video(tmp_path):

@@ -45,7 +45,7 @@ def hitter_window(frames: pd.DataFrame, hit_frame: int, hitter: str, fps: float)
     idx = np.clip(window_frames(int(hit_frame), fps), 0, len(frames) - 1)
     rows = frames.set_index("frame").reindex(idx)
     found = rows[f"{hitter}_detected"].fillna(False).to_numpy(bool)
-    boxes = rows[[f"{hitter}_{c}" for c in ("x1", "y1", "x2", "y2")]].to_numpy(float)
+    boxes = rows[[f"{hitter}_{c}" for c in ("x1", "y1", "x2", "y2")]].to_numpy(float, copy=True)  # may be a view
     kpts = np.array([np.asarray(k, float).reshape(-1)[:KPT_LEN] if isinstance(k, (list, np.ndarray))
                      else np.full(KPT_LEN, np.nan) for k in rows[f"{hitter}_kpts"]]).reshape(N_SAMPLES, 17, 3)
     boxes[~found], kpts[~found] = np.nan, np.nan
