@@ -12,7 +12,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from badminton_analyzer.data.shuttleset import MERGED_CLASSES
-from badminton_analyzer.data.splits import load_splits
+from badminton_analyzer.data.splits import load_excluded, load_splits
 from badminton_analyzer.shotmodels.data import ClipStrokes, PoseStrokes, class_weights, load_split
 from badminton_analyzer.shotmodels.metrics import macro_f1
 from badminton_analyzer.shotmodels.pose_model import PoseTransformer
@@ -39,6 +39,7 @@ class ShotTrainConfig:
     device: str | None = None
     pretrained: bool = True
     max_items: int | None = None  # per split; for quick checks
+    exclude_path: Path | None = None  # YAML 'match_id: reason' of matches left out of every split
 
 
 def build_model(cfg: ShotTrainConfig) -> nn.Module:
@@ -89,10 +90,14 @@ def train_shots(cfg: ShotTrainConfig) -> Path:
     """Train (resuming from <out_dir>/last.pt if present); returns <out_dir>/best.pt."""
     splits = load_splits(cfg.splits_path)
     check_disjoint(splits)
+    excluded = sorted(load_excluded(cfg.exclude_path)) if cfg.exclude_path else []
+    splits = {name: [m for m in ids if m not in set(excluded)] for name, ids in splits.items()}
+    if excluded:
+        print(f"excluded matches: {', '.join(excluded)}", flush=True)
     out = Path(cfg.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "config.json").write_text(json.dumps({k: str(v) if isinstance(v, Path) else v
-                                                 for k, v in asdict(cfg).items()}, indent=2), encoding="utf-8")
+    config = {k: str(v) if isinstance(v, Path) else v for k, v in asdict(cfg).items()}
+    (out / "config.json").write_text(json.dumps({**config, "excluded": excluded}, indent=2), encoding="utf-8")
     torch.manual_seed(cfg.seed)
     device = torch.device(cfg.device or ("cuda" if torch.cuda.is_available() else "cpu"))
     train_ds = make_dataset(cfg, splits["train"], augment=True)

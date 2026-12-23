@@ -62,3 +62,13 @@ def test_sync_splits_refuses_to_overwrite_a_different_file(tmp_path):
     with pytest.raises(SplitMismatchError, match="differs"):
         sync_splits(make_match_splits(IDS[:-1], 0.15, 0.15, 42), tmp_path / "s.json", write=False)
     assert load_splits(tmp_path / "s.json") == make_match_splits(IDS, 0.15, 0.15, 42)
+
+
+def test_committed_exclusions_name_real_shuttleset_matches_with_reasons():
+    from pathlib import Path
+
+    from badminton_analyzer.data.splits import load_excluded
+    root = Path(__file__).parents[1]
+    excluded = load_excluded(root / "configs" / "shuttleset_excluded.yaml")
+    every = {m for ids in load_splits(root / "configs" / "splits" / "shuttleset.json").values() for m in ids}
+    assert excluded and set(excluded) <= every and all(excluded.values())

@@ -31,10 +31,12 @@ def main() -> int:
     parser.add_argument("--pretrained", action=argparse.BooleanOptionalAction, default=d["pretrained"].default,
                         help="Kinetics-400 weights for the video model")
     parser.add_argument("--max-items", type=int, default=None, help="at most this many strokes per split (checks)")
+    parser.add_argument("--exclude", type=Path, default=None,
+                        help="YAML 'match_id: reason' of matches to leave out (configs/shuttleset_excluded.yaml)")
     a = parser.parse_args()
     best = train_shots(ShotTrainConfig(a.data_dir, a.splits, a.out_dir, a.model, a.epochs, a.batch_size, a.lr,
                                        a.weight_decay, a.num_workers, a.seed, a.amp, a.device, a.pretrained,
-                                       a.max_items))
+                                       a.max_items, a.exclude))
     print(f"best checkpoint: {best}")
     return 0
 

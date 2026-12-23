@@ -40,5 +40,6 @@ if SMOKE:  # the strokes smoke run extracted one match per split
         json.dump({name: sorted(set(ids) & have) for name, ids in full.items()}, f)
     args = "--epochs 1 --max-items 2000"
 sh(f"{sys.executable} /kaggle/working/repo/scripts/train_shots.py --data-dir {shlex.quote(strokes)} --splits {splits} "
-   f"--out-dir /kaggle/working/run --model {MODEL} --batch-size {BATCH} --lr {LR} --num-workers {WORKERS} {args}")
+   f"--out-dir /kaggle/working/run --model {MODEL} --batch-size {BATCH} --lr {LR} --num-workers {WORKERS} {args} "
+   f"--exclude /kaggle/working/repo/configs/shuttleset_excluded.yaml")
 sh("rm -rf /kaggle/working/repo")

@@ -70,3 +70,16 @@ def test_overlapping_splits_refused(tmp_path, data):
     with pytest.raises(ValueError, match="M2"):
         train_shots(ShotTrainConfig(data[0], leaky, tmp_path / "r", model="pose", epochs=1, num_workers=0,
                                     device="cpu"))
+
+
+def test_excluded_matches_are_left_out_of_every_split(tmp_path, data, capsys):
+    write_match(data[0], "BAD", [0, 1, 2, 3], seed=9)
+    splits = json.loads(data[1].read_text(encoding="utf-8"))
+    splits["train"].append("BAD")
+    data[1].write_text(json.dumps(splits), encoding="utf-8")
+    exclude = tmp_path / "excluded.yaml"
+    exclude.write_text("# reasons\nBAD: the video does not line up with the labels\n", encoding="utf-8")
+    train_shots(ShotTrainConfig(data[0], data[1], tmp_path / "run", model="pose", epochs=1, batch_size=4,
+                                num_workers=0, amp=False, device="cpu", exclude_path=exclude))
+    assert "strokes: train 9," in capsys.readouterr().out  # M1 only, not BAD's 4
+    assert json.loads((tmp_path / "run" / "config.json").read_text(encoding="utf-8"))["excluded"] == ["BAD"]

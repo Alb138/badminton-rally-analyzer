@@ -82,6 +82,7 @@ def test_shot_training_kernels_read_the_strokes_run(tmp_path):
         assert meta["kernel_sources"] == ["someone/badminton-shuttleset-strokes"] and meta["dataset_sources"] == []
         code = (tmp_path / name / code_file).read_text(encoding="utf-8")
         assert f'REF = "{head}"' in code and "source_commit.txt" in code and "train_shots.py" in code
+        assert "--exclude /kaggle/working/repo/configs/shuttleset_excluded.yaml" in code
     smoke = tmp_path / "smoke"
     prepare(smoke, "--smoke")
     meta = json.loads((smoke / "shot_video" / "kernel-metadata.json").read_text(encoding="utf-8"))
