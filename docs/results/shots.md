@@ -61,11 +61,18 @@ The majority line always predicts the test set's most common shot type, a ceilin
 - **Data.** ShuttleSet strokes from 42 matches, cut from the YouTube broadcasts around each labelled
   hit (±0.64 s). 30,120 of 33,381 labelled strokes were kept (`strokes_extract_report.csv`); the rest
   had no detected player at the labelled spot. Strokes ShuttleSet marks as unknown type are left out.
+  The scores cover kept strokes only, and the share dropped differs by shot type (under 1% of serves,
+  about 15% of drops and drives), so the hardest strokes to see are under-represented.
 - **Two training matches left out.** In the Sudirman Cup 2019 matches listed in
   `configs/shuttleset_excluded.yaml`, the labelled hit times land on close-ups and between-rally shots, so
   the YouTube video is not the one that was labelled. Validation and test matches are unaffected.
-- **Selection.** Each model's checkpoint is the epoch with the best validation macro-F1; the test matches
-  were scored once, after training.
+- **Selection.** Each model's checkpoint is the epoch with the best validation macro-F1, and the pipeline
+  uses the video model because its validation score is higher (0.743 against 0.633); the test matches were
+  scored once, after training.
+- **Speed** (`scripts/time_shot_classifiers.py`, RTX 3050 laptop GPU, on the pipeline's own hits): the
+  pose model takes 3-6 ms per hit, since the keypoints are already in the frames table. The video model
+  takes 190-370 ms per hit on a 13-17 s rally: about 40-50 ms is the model, the rest is reading the clip
+  a second time to crop the hitter (1.3-2 s per rally).
 - **Pose vs video.** The pose model sees only the hitter's 17 keypoints over 32 frames; it separates
   serves and smashes but mixes shots whose body movement is alike. The video model (R(2+1)D-18, Kinetics
   pre-trained, 16 crops of the hitter) also sees the racket and shuttle and wins on every shot type.

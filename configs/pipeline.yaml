@@ -17,8 +17,8 @@ tracker:
 pose: {weights: third_party/weights/yolov8m-pose.pt, conf: 0.3, side_margin_m: 0.75, end_margin_m: 2.0}
 hits: {min_gap_s: 0.25, min_turn_deg: 45.0, max_hitter_dist_frac: 0.12, smooth_window: 3, max_gap_s: 0.1, serve_speed_frac: 0.2, bbox_top_extend: 0.3, merge_same_hitter_s: 0.6}
 render: {trail_length: 8, label_duration_s: 0.7, inset_width_frac: 0.18}
-# Shot type per hit (Phase 3). The video model: test macro-F1 0.731 vs 0.630 for the pose model
-# (docs/results/shots.md). Weights: train with docs/training.md; without them use {kind: unknown}.
+# Shot type per hit (Phase 3). The video model, chosen on validation macro-F1 (0.743 vs 0.633 for the pose
+# model; docs/results/shots.md). Weights: train with docs/training.md; without them use {kind: unknown}.
 shots: {kind: video, weights: models/shot_video_best.pt}
 # shots: {kind: pose, weights: models/shot_pose_best.pt}
 # shots: {kind: unknown}
