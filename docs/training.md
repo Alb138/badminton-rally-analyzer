@@ -101,7 +101,7 @@ frame-exactly (each clip is re-encoded, so this takes several hours). Rerunning 
 `data/rally_clips/rally_manifest.csv` records each clip's start time, which maps ShuttleSet's frame
 numbers into the clip.
 
-### 2. Upload them as a private dataset (about 2.2-2.7 GB)
+### 2. Upload them as a private dataset (about 3 GB)
 
 Kaggle unpacks each uploaded folder without its own level, so the match folders go inside one wrapping
 folder (a rename, not a copy):
@@ -119,11 +119,15 @@ current commit (push it to GitHub first). Push each with
 `kaggle kernels push -p outputs/kaggle_push/<run> --accelerator NvidiaTeslaT4`, smoke versions
 (`--smoke`) first:
 
-| Run | Reads | Writes |
-| --- | --- | --- |
-| `strokes` | rally-clip dataset | `<match>.npz/.csv` (hitter poses and crops per stroke), `extract_report.csv` |
-| `shot_pose`, `shot_video` | `strokes` output | `run/`: `best.pt`, `metrics.csv`, `predictions_{val,test}.csv` |
-| `hits` | rally-clip dataset, Phase 2 `tracknet` output (weights hash checked) | `hits_eval.csv`, `hits_run.json` |
+| Run | Reads | Writes | Time on a T4 |
+| --- | --- | --- | --- |
+| `strokes` | rally-clip dataset | `<match>.npz/.csv` (hitter poses and crops per stroke), `extract_report.csv` | ~4.5 h |
+| `shot_pose` | `strokes` output | `run/`: `best.pt`, `metrics.csv`, `predictions_{val,test}.csv` | ~30 min |
+| `shot_video` | `strokes` output | same as `shot_pose` | ~4 h (19 min per epoch) |
+| `hits` | rally-clip dataset, Phase 2 `tracknet` output (weights hash checked) | `hits_eval.csv`, `hits_run.json` | ~3 h |
+
+Both training runs leave out the matches in `configs/shuttleset_excluded.yaml` (`train_shots.py --exclude`),
+whose YouTube video doesn't line up with the labels.
 
 ### 4. Score (local, from the small CSVs)
 
@@ -133,4 +137,9 @@ uv run python scripts/eval_hits.py score --input outputs/kaggle/hits/hits_eval.c
 ```
 
 Results go to `docs/results/shots.md` and `docs/results/hits.md`. To use a shot model in the pipeline,
-put its `best.pt` in `models/` and set `shots:` in `configs/pipeline.yaml`.
+put its `best.pt` in `models/` (the video one is about 125 MB) and set `shots:` in `configs/pipeline.yaml`:
+
+```bash
+cp outputs/kaggle/shot_video/run/best.pt models/shot_video_best.pt   # the default in configs/pipeline.yaml
+cp outputs/kaggle/shot_pose/run/best.pt models/shot_pose_best.pt
+```
