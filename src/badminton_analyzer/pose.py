@@ -34,13 +34,20 @@ class YoloPoseEstimator:
         self.device = device
 
     def detect(self, frame: np.ndarray) -> list[PersonDetection]:
-        result = self.model.predict(frame, conf=self.conf, device=self.device, verbose=False)[0]
-        if result.boxes is None or len(result.boxes) == 0:
-            return []
-        boxes = result.boxes.xyxy.cpu().numpy()
-        confs = result.boxes.conf.cpu().numpy()
-        kpts = result.keypoints.data.cpu().numpy()
-        return [PersonDetection(boxes[i], kpts[i], float(confs[i])) for i in range(len(boxes))]
+        return self.detect_batch([frame])[0]
+
+    def detect_batch(self, frames: list[np.ndarray]) -> list[list[PersonDetection]]:
+        """Several frames in one forward pass (much faster on a GPU than one frame at a time)."""
+        out = []
+        for result in self.model.predict(frames, conf=self.conf, device=self.device, verbose=False):
+            if result.boxes is None or len(result.boxes) == 0:
+                out.append([])
+                continue
+            boxes = result.boxes.xyxy.cpu().numpy()
+            confs = result.boxes.conf.cpu().numpy()
+            kpts = result.keypoints.data.cpu().numpy()
+            out.append([PersonDetection(boxes[i], kpts[i], float(confs[i])) for i in range(len(boxes))])
+        return out
 
 
 def foot_point(det: PersonDetection) -> np.ndarray:

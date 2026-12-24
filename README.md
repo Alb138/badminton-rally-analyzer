@@ -2,10 +2,10 @@
 
 Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus rally stats like rally length, shot counts and distance covered. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and a pose-based model against a video-based model for recognizing shots.
 
-**Status:** Phase 2 done.
+**Status:** Phase 3 done.
 - The pipeline tracks the shuttle with this project's own TrackNet-style model, which won the tracking comparison below.
 - Players come from YOLOv8-pose.
-- Shot types show as `unknown` until shot recognition (Phase 3).
+- Each hit gets one of 8 shot types from a video model, which won the shot recognition comparison below.
 
 Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-11-15-badminton-analyzer-design.md).
 
@@ -33,6 +33,36 @@ The models also differ in architecture, input resolution and training data, so t
 
 Full tables, per-match scores, error breakdown and caveats: [`docs/results/tracking.md`](docs/results/tracking.md). How the models were trained (Kaggle, free tier): [`docs/training.md`](docs/training.md).
 
+## Shot recognition results
+
+Both models classify a hit into 8 shot types (serve, net shot, smash, lob, clear, drive, drop, push/rush), using about 1.3 s of video around the hit. They were trained on ShuttleSet's labelled strokes, cut from the YouTube broadcasts of 40 professional matches (about 30,000 strokes). The models were picked on 6 validation matches and scored once on 6 held-out test matches (4,452 strokes).
+
+| Model | Test macro-F1 | Test accuracy | Time per hit |
+| --- | --- | --- | --- |
+| **Video: R(2+1)D-18 on crops of the hitter (Kinetics pre-trained)** | **0.746** | **0.787** | 160-370 ms |
+| Pose: transformer on the hitter's 17 keypoints | 0.669 | 0.685 | 3-6 ms |
+| Always the most common shot (net shot) | 0.062 | 0.332 | – |
+
+Macro-F1 counts all 8 shot types equally. Times are on an RTX 3050 laptop GPU. The pose model is fast because the pipeline has already found the keypoints, while the video model reads the clip again to crop the hitter, which is most of its time. The pipeline uses the video model, picked on the validation scores (0.762 against 0.674). It wins on every shot type except push/rush, where the two are level. The pose model separates serves and smashes, but it can't see the racket or the shuttle, so it mixes up shots whose body movement looks alike. Both models find push/rush (often taken for a lob) and drive the hardest: the label depends on where the shuttle goes, not on the swing.
+
+These scores use ShuttleSet's labelled hit times and hitters. In the full pipeline, hits come from the shuttle's path, which is the weak link (next section).
+
+Two training matches were left out because their YouTube video doesn't line up with the labels ([`configs/shuttleset_excluded.yaml`](configs/shuttleset_excluded.yaml)). Per-class scores, confusion matrices and notes: [`docs/results/shots.md`](docs/results/shots.md).
+
+## Hit detection results
+
+The pipeline finds hits with a simple rule: a sharp turn in the tracked shuttle path next to a player. Scored against ShuttleSet's 4,956 labelled hits in the same 6 test matches (485 rallies), with a ±5 frame tolerance:
+
+| Precision | Recall | F1 | Hitter side right |
+| --- | --- | --- | --- |
+| 0.916 | 0.583 | 0.713 | 0.867 |
+
+When it reports a hit there almost always was one, but it misses about 4 in 10. Most misses come from:
+- **The far player:** recall 0.49 against 0.70 for the near player. Far from the camera, the shuttle is small and its turn spans only a few pixels.
+- **Serves and rally-ending shots:** recall 0.40 and 0.43. At the start the shuttle often isn't tracked yet, and at the end there is no turn to see.
+
+A shot the pipeline misses gets no label, and a hit given to the wrong player gets a label for that player's crop. A learned hit detector is the clear next step. Details: [`docs/results/hits.md`](docs/results/hits.md).
+
 ## Pipeline
 
 ```
@@ -59,6 +89,8 @@ uv sync --extra dev --extra tracknetv3
 
 **Shuttle tracker weights:** the pipeline expects `models/tracknet_best.pt` (about 45 MB, not committed). Train it with [`docs/training.md`](docs/training.md). Or switch `configs/pipeline.yaml` back to the pretrained TrackNetV3 section, which is commented there.
 
+**Shot model weights:** the pipeline expects `models/shot_video_best.pt` (about 125 MB, not committed). Train it with [`docs/training.md`](docs/training.md), or set `shots: {kind: unknown}` in `configs/pipeline.yaml` to label every shot `unknown`.
+
 **TrackNetV3** (pretrained reference tracker, optional):
 
 ```bash
@@ -71,7 +103,7 @@ The YOLOv8-pose weights download automatically to `third_party/weights/` on firs
 
 **Data** (not committed; see [`docs/data_audit.md`](docs/data_audit.md) for what's in it):
 - NYCU Shuttlecock Trajectory Dataset: download `TrackNetV2.zip` from the [dataset page](https://hackmd.io/@TUIK/rJkRW54cU) (needs a browser) and unzip it into `data/raw/nycu/`.
-- ShuttleSet: extract the `ShuttleSet/` folder of [CoachAI-Projects](https://github.com/wywyWang/CoachAI-Projects) into `data/raw/shuttleset/`.
+- ShuttleSet: extract the `ShuttleSet/` folder of [CoachAI-Projects](https://github.com/wywyWang/CoachAI-Projects) into `data/raw/shuttleset/`. The results here use commit `fa30834`, its last ShuttleSet change.
 
 Then:
 
@@ -112,6 +144,7 @@ uv run pytest
 - **TrackNetV3** (MIT): pretrained shuttle tracker and checkpoints, used as the Phase 1 tracker and the Phase 2 reference ([repo](https://github.com/qaz812345/TrackNetV3), commit `6eda442`).
 - **TrackNetV2** (Sun et al., 2020): the architecture and loss this project's own tracking model follows.
 - **Ultralytics YOLOv8**: pose estimation and detection (AGPL-3.0).
+- **torchvision R(2+1)D-18** (Tran et al., CVPR 2018): the video model's architecture and its Kinetics-400 pre-trained weights.
 
 ## License
 

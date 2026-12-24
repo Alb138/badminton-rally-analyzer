@@ -1,0 +1,8 @@
+# ShuttleSet matches left out of shot-model training (scripts/train_shots.py --exclude); the split file
+# configs/splits/shuttleset.json is never edited. Both are train matches, so val and test are unchanged.
+# Found from the stroke extraction report (2026-12-23): in these two matches the labelled hit times land on
+# close-ups and between-rally shots in the YouTube video, so the video is not the one that was labelled.
+# 68-78% of their strokes had no player at the labelled spot; in the other 40 matches at most 21% did, and
+# frames checked by eye there show the labelled player at the hit.
+CHOU_Tien_Chen_Jonatan_CHRISTIE_Sudirman_Cup_2019_Quarter-finals: video out of sync with the labels (78% of strokes had no player at the labelled spot)
+CHOU_Tien_Chen_NG_Ka_Long_Angus_Sudirman_Cup_2019_Group_Stage: video out of sync with the labels (68% of strokes had no player at the labelled spot)

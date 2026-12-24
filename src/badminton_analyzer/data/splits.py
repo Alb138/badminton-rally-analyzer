@@ -4,6 +4,8 @@ import random
 from collections.abc import Sequence
 from pathlib import Path
 
+import yaml
+
 
 def make_match_splits(
     match_ids: Sequence[str], val_frac: float, test_frac: float, seed: int
@@ -55,3 +57,14 @@ def save_splits(splits: dict, path: Path) -> None:
 
 def load_splits(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def load_excluded(path: Path) -> dict[str, str]:
+    """Matches to leave out of training and evaluation, each with the reason (a YAML mapping).
+
+    The split file itself never changes (see sync_splits); data problems found later are listed here.
+    """
+    excluded = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if not isinstance(excluded, dict) or not all(isinstance(r, str) and r.strip() for r in excluded.values()):
+        raise ValueError(f"{Path(path).as_posix()}: expected 'match_id: reason' lines")
+    return excluded

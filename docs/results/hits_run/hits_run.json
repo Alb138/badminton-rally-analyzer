@@ -1,0 +1,30 @@
+{
+  "tracker": {
+    "kind": "tracknet",
+    "weights": "/kaggle/input/notebooks/KAGGLE_USER/badminton-tracknet-train/tracknet/best.pt",
+    "batch_size": "4",
+    "threshold": "0.5"
+  },
+  "tracker_weights_sha256": "fe5de428c59a23943e0eca1649c2fdcedbd6a2b5ef520e60dc13f1e019419307",
+  "pose_weights": "yolov8m-pose.pt",
+  "hits": {
+    "min_gap_s": 0.25,
+    "min_turn_deg": 45.0,
+    "max_hitter_dist_frac": 0.12,
+    "smooth_window": 3,
+    "max_gap_s": 0.1,
+    "serve_speed_frac": 0.2,
+    "bbox_top_extend": 0.3,
+    "merge_same_hitter_s": 0.6
+  },
+  "split": "test",
+  "matches": [
+    "Anders_Antonsen_Sameer_Verma_TOYOTA_THAILAND_OPEN_2021_QuarterFinals",
+    "CHEN_Long_CHOU_Tien_Chen_Denmark_Open_2019_QuarterFinal",
+    "CHEN_Long_CHOU_Tien_Chen_World_Tour_Finals_Group_Stage",
+    "Carolina_Marin_Pornpawee_Chochuwong_HSBC_BWF_WORLD_TOUR_FINALS_2020_SemiFinals",
+    "Kento_MOMOTA_CHOU_Tien_Chen_KOREA_OPEN_2019_Final",
+    "Viktor_AXELSEN_NG_Ka_Long_Angus_Malaysia_Masters_2020_SemiFinals"
+  ],
+  "date": "2026-12-23"
+}
