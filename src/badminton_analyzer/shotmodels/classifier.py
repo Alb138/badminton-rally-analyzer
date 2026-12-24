@@ -31,7 +31,7 @@ def load_shot_model(weights: Path, kind: str, device: torch.device) -> tuple[nn.
     if not path.is_file():
         raise FileNotFoundError(f"shot model weights not found: {path} (train with scripts/train_shots.py, "
                                 "see docs/training.md, or set shots.kind: unknown in the config)")
-    state = torch.load(path, map_location=device, weights_only=False)
+    state = torch.load(path, map_location=device, weights_only=True)  # tensors and plain values only
     if state.get("model_kind") != kind:
         raise ValueError(f"{path} holds a {state.get('model_kind')} model, not {kind}")
     classes = list(state.get("classes", MERGED_CLASSES))
@@ -106,23 +106,28 @@ class VideoShotClassifier(_WindowClassifier):
             have = [t for t in range(N_SAMPLES) if np.isfinite(boxes[t]).all()]
             plans.append([(int(idx[s]), boxes[min(have, key=lambda t: (abs(s - t), t))])
                           for s in range(0, N_SAMPLES, CLIP_STRIDE)])
-        needed = {f for plan in plans for f, _ in plan}
-        decoded: dict[int, np.ndarray] = {}
-        for i, frame in enumerate(iter_frames(Path(video_path))):
-            if i in needed:
-                decoded[i] = frame
-            if i >= max(needed):
+        wanted: dict[int, list[tuple[int, int, np.ndarray]]] = {}  # frame -> [(hit, sample, box)]
+        for k, plan in enumerate(plans):
+            for j, (f, box) in enumerate(plan):
+                wanted.setdefault(f, []).append((k, j, box))
+        crops: list[list[np.ndarray | None]] = [[None] * len(plan) for plan in plans]
+        frame, stop = None, max(wanted)
+        for i, frame in enumerate(iter_frames(Path(video_path))):  # crop as frames arrive: keep no whole frames
+            for k, j, box in wanted.get(i, []):
+                crops[k][j] = _stored_crop(frame, box)
+            if i >= stop:
                 break
-        last = max(decoded)
-        out = []
-        for plan in plans:
-            crops = []
-            for f, box in plan:
-                crop = crop_square(decoded.get(f, decoded[last]), box)
-                ok, buf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])  # as stored
-                crops.append(cv2.cvtColor(cv2.imdecode(buf, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB))
-            out.append(clip_input(np.stack(crops)))
-        return out
+        for f, requests in wanted.items():  # past the end of the video: the last frame read
+            for k, j, box in requests:
+                if crops[k][j] is None:
+                    crops[k][j] = _stored_crop(frame, box)
+        return [clip_input(np.stack(c)) for c in crops]
+
+
+def _stored_crop(frame: np.ndarray, box: np.ndarray) -> np.ndarray:
+    """The hitter crop as training saw it: square crop, JPEG round trip at the stored quality, RGB."""
+    ok, buf = cv2.imencode(".jpg", crop_square(frame, box), [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
+    return cv2.cvtColor(cv2.imdecode(buf, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
 
 
 def make_shot_classifier(cfg: dict) -> ShotClassifier:
