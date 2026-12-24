@@ -39,11 +39,11 @@ Both models classify a hit into 8 shot types (serve, net shot, smash, lob, clear
 
 | Model | Test macro-F1 | Test accuracy | Time per hit |
 | --- | --- | --- | --- |
-| **Video: R(2+1)D-18 on crops of the hitter (Kinetics pre-trained)** | **0.731** | **0.775** | 190-370 ms |
-| Pose: transformer on the hitter's 17 keypoints | 0.630 | 0.633 | 3-6 ms |
+| **Video: R(2+1)D-18 on crops of the hitter (Kinetics pre-trained)** | **0.746** | **0.787** | 160-370 ms |
+| Pose: transformer on the hitter's 17 keypoints | 0.669 | 0.685 | 3-6 ms |
 | Always the most common shot (net shot) | 0.062 | 0.332 | – |
 
-Macro-F1 counts all 8 shot types equally. Times are on an RTX 3050 laptop GPU. The pose model is fast because the pipeline has already found the keypoints, while the video model reads the clip again to crop the hitter, which is most of its time. The pipeline uses the video model, picked on the validation scores (0.743 against 0.633). It wins on every shot type. The pose model separates serves and smashes, but it can't see the racket or the shuttle, so it mixes up shots whose body movement looks alike. Both models find push/rush (often taken for a lob) and drive the hardest: the label depends on where the shuttle goes, not on the swing.
+Macro-F1 counts all 8 shot types equally. Times are on an RTX 3050 laptop GPU. The pose model is fast because the pipeline has already found the keypoints, while the video model reads the clip again to crop the hitter, which is most of its time. The pipeline uses the video model, picked on the validation scores (0.762 against 0.674). It wins on every shot type except push/rush, where the two are level. The pose model separates serves and smashes, but it can't see the racket or the shuttle, so it mixes up shots whose body movement looks alike. Both models find push/rush (often taken for a lob) and drive the hardest: the label depends on where the shuttle goes, not on the swing.
 
 These scores use ShuttleSet's labelled hit times and hitters. In the full pipeline, hits come from the shuttle's path, which is the weak link (next section).
 

@@ -5,8 +5,8 @@ Test split: 4452 strokes from 6 held-out match(es). Macro-F1 weighs all 8 shot t
 
 | Model | Test macro-F1 | Test accuracy | Val macro-F1 (best epoch) | Best epoch | Epochs run |
 | --- | --- | --- | --- | --- | --- |
-| pose | 0.630 | 0.633 | 0.633 | 37 | 60 |
-| video | 0.731 | 0.775 | 0.743 | 11 | 12 |
+| pose | 0.669 | 0.685 | 0.674 | 49 | 60 |
+| video | 0.746 | 0.787 | 0.762 | 10 | 12 |
 | majority class (net) | 0.062 | 0.332 | – | – | – |
 
 The majority line always predicts the test set's most common shot type, a ceiling for any constant guess.
@@ -15,45 +15,45 @@ The majority line always predicts the test set's most common shot type, a ceilin
 
 | Shot type | Test strokes | pose | video |
 | --- | --- | --- | --- |
-| serve | 335 | 0.979 | 0.997 |
-| net | 1478 | 0.694 | 0.890 |
-| smash | 536 | 0.731 | 0.820 |
-| lob | 597 | 0.568 | 0.700 |
-| clear | 324 | 0.554 | 0.736 |
-| drive | 265 | 0.477 | 0.542 |
-| drop | 402 | 0.587 | 0.683 |
-| push_rush | 515 | 0.447 | 0.482 |
+| serve | 335 | 0.988 | 0.997 |
+| net | 1478 | 0.773 | 0.896 |
+| smash | 536 | 0.748 | 0.831 |
+| lob | 597 | 0.630 | 0.708 |
+| clear | 324 | 0.628 | 0.783 |
+| drive | 265 | 0.510 | 0.567 |
+| drop | 402 | 0.609 | 0.725 |
+| push_rush | 515 | 0.470 | 0.460 |
 
 ### Confusion matrix: pose (rows true, columns predicted)
 
 | true \ predicted | serve | net | smash | lob | clear | drive | drop | push_rush |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| serve | 333 | 0 | 1 | 0 | 0 | 0 | 1 | 0 |
-| net | 8 | 902 | 2 | 222 | 8 | 122 | 12 | 202 |
-| smash | 1 | 5 | 375 | 1 | 65 | 17 | 58 | 14 |
-| lob | 1 | 63 | 2 | 384 | 1 | 25 | 1 | 120 |
-| clear | 1 | 5 | 48 | 2 | 191 | 15 | 57 | 5 |
-| drive | 0 | 41 | 10 | 9 | 8 | 150 | 15 | 32 |
-| drop | 1 | 12 | 46 | 3 | 90 | 17 | 228 | 5 |
-| push_rush | 0 | 94 | 6 | 134 | 3 | 18 | 3 | 257 |
+| serve | 332 | 2 | 0 | 0 | 0 | 1 | 0 | 0 |
+| net | 3 | 1053 | 1 | 152 | 13 | 124 | 16 | 116 |
+| smash | 0 | 2 | 375 | 0 | 61 | 17 | 72 | 9 |
+| lob | 0 | 64 | 0 | 418 | 2 | 25 | 1 | 87 |
+| clear | 0 | 3 | 36 | 0 | 228 | 12 | 41 | 4 |
+| drive | 0 | 40 | 4 | 3 | 8 | 171 | 18 | 21 |
+| drop | 1 | 6 | 45 | 0 | 87 | 18 | 241 | 4 |
+| push_rush | 1 | 78 | 6 | 157 | 3 | 37 | 1 | 232 |
 
 ### Confusion matrix: video (rows true, columns predicted)
 
 | true \ predicted | serve | net | smash | lob | clear | drive | drop | push_rush |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | serve | 335 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| net | 0 | 1366 | 3 | 40 | 1 | 32 | 10 | 26 |
-| smash | 0 | 4 | 449 | 0 | 21 | 8 | 51 | 3 |
-| lob | 1 | 50 | 0 | 464 | 0 | 7 | 1 | 74 |
-| clear | 0 | 6 | 37 | 1 | 244 | 5 | 28 | 3 |
-| drive | 0 | 67 | 15 | 10 | 11 | 126 | 11 | 25 |
-| drop | 0 | 18 | 49 | 2 | 62 | 10 | 261 | 0 |
-| push_rush | 1 | 79 | 6 | 212 | 0 | 12 | 0 | 205 |
+| net | 1 | 1358 | 2 | 52 | 2 | 36 | 12 | 15 |
+| smash | 0 | 1 | 480 | 1 | 14 | 4 | 34 | 2 |
+| lob | 0 | 34 | 0 | 498 | 1 | 9 | 1 | 54 |
+| clear | 0 | 5 | 44 | 4 | 247 | 3 | 21 | 0 |
+| drive | 0 | 62 | 19 | 18 | 6 | 134 | 10 | 16 |
+| drop | 0 | 17 | 65 | 2 | 37 | 8 | 273 | 0 |
+| push_rush | 1 | 77 | 9 | 234 | 0 | 14 | 0 | 180 |
 
 ### Where these scores came from
 
-- pose: trained at commit 25e44b8, 60 epochs; best.pt sha256 fe6ef53c; scored 2026-12-24
-- video: trained at commit 25e44b8, 12 epochs; best.pt sha256 9c54ddc2; scored 2026-12-24
+- pose: trained at commit ad2082b, 60 epochs; best.pt sha256 cd2c3db5; scored 2026-12-24
+- video: trained at commit ad2082b, 12 epochs; best.pt sha256 e4bce823; scored 2026-12-24
 <!-- results:end -->
 
 ## Notes
@@ -67,15 +67,21 @@ The majority line always predicts the test set's most common shot type, a ceilin
   `configs/shuttleset_excluded.yaml`, the labelled hit times land on close-ups and between-rally shots, so
   the YouTube video is not the one that was labelled. Validation and test matches are unaffected.
 - **Selection.** Each model's checkpoint is the epoch with the best validation macro-F1, and the pipeline
-  uses the video model because its validation score is higher (0.743 against 0.633); the test matches were
+  uses the video model because its validation score is higher (0.762 against 0.674); the test matches were
   scored once, after training.
 - **Speed** (`scripts/time_shot_classifiers.py`, RTX 3050 laptop GPU, on the pipeline's own hits): the
   pose model takes 3-6 ms per hit, since the keypoints are already in the frames table. The video model
-  takes 190-370 ms per hit on a 13-17 s rally: about 40-50 ms is the model, the rest is reading the clip
+  takes 160-370 ms per hit on a 13-17 s rally: about 40-50 ms is the model, the rest is reading the clip
   a second time to crop the hitter (1.3-2 s per rally).
 - **Pose vs video.** The pose model sees only the hitter's 17 keypoints over 32 frames; it separates
   serves and smashes but mixes shots whose body movement is alike. The video model (R(2+1)D-18, Kinetics
-  pre-trained, 16 crops of the hitter) also sees the racket and shuttle and wins on every shot type.
-  The pose model overfits: its validation score stops improving after about 35 of 60 epochs.
-- **Hardest shot types.** Push/rush is most often taken for a lob (212 of 515), and drive for a net shot:
+  pre-trained, 16 crops of the hitter) also sees the racket and shuttle and wins on every shot type but
+  push/rush, where the two are level (0.46 and 0.47).
+- **Augmentation fix.** The first runs of both models (commit 25e44b8) gave every stroke the same mirror
+  flip, and the video model the same crop, in every epoch: the training loader's worker processes kept the
+  first epoch's settings. With that fixed (5f9fc3b) and both models retrained, test macro-F1 rose from
+  0.630 to 0.669 (pose) and from 0.731 to 0.746 (video), and the pose model overfits less (its final
+  training loss is 0.43, not 0.17). The tables above are from the retrained models.
+- **Hardest shot types.** Push/rush is most often taken for a lob (234 of 515), and drive for a net shot
+  (62 of 265):
   both pairs are played from similar positions, and the label depends on where the shuttle goes.
