@@ -83,3 +83,34 @@ def test_excluded_matches_are_left_out_of_every_split(tmp_path, data, capsys):
                                 num_workers=0, amp=False, device="cpu", exclude_path=exclude))
     assert "strokes: train 9," in capsys.readouterr().out  # M1 only, not BAD's 4
     assert json.loads((tmp_path / "run" / "config.json").read_text(encoding="utf-8"))["excluded"] == ["BAD"]
+
+
+def test_augmentation_changes_between_epochs_with_worker_processes(data):
+    # Worker processes hold their own copy of the dataset; a new epoch must still reach them.
+    from badminton_analyzer.shotmodels.data import PoseStrokes, load_split
+    from badminton_analyzer.shotmodels.train import make_train_loader
+    cfg = ShotTrainConfig(data[0], data[1], data[0].parent / "run", model="pose", batch_size=4, num_workers=1)
+    ds = PoseStrokes(load_split(data[0], ["M1", "M2", "M3"]), augment=True, seed=0)
+    loader = make_train_loader(ds, cfg)
+    seen = []
+    for epoch in (1, 2):
+        ds.set_epoch(epoch)
+        seen.append({sid: x for xb, _, sids in loader for x, sid in zip(xb.numpy(), sids)})
+    expected = []
+    for epoch in (1, 2):  # what the main process would produce for each epoch
+        ds.set_epoch(epoch)
+        expected.append({sid: ds[k][0] for k, sid in enumerate(ds.stroke_ids)})
+    both = set(seen[0]) & set(seen[1])  # the last partial batch is dropped, so a few strokes are missing
+    assert len(both) > 10
+    for got, want in zip(seen, expected):
+        assert all(np.allclose(got[sid], want[sid]) for sid in both)
+    assert any(not np.allclose(seen[0][sid], seen[1][sid]) for sid in both)
+
+
+def test_resuming_refuses_changed_settings(tmp_path, data):
+    cfg = dict(data_dir=data[0], splits_path=data[1], out_dir=tmp_path / "run", model="pose", batch_size=4,
+               num_workers=0, amp=False, device="cpu")
+    train_shots(ShotTrainConfig(**cfg, epochs=1))
+    with pytest.raises(ValueError, match="lr"):
+        train_shots(ShotTrainConfig(**cfg, epochs=2, lr=3e-4))
+    assert json.loads((tmp_path / "run" / "config.json").read_text(encoding="utf-8"))["lr"] == 1e-3

@@ -21,6 +21,8 @@ from badminton_analyzer.tracking.train_tracknet import check_disjoint
 
 N_CLASSES = len(MERGED_CLASSES)
 METRIC_COLUMNS = ["epoch", "train_loss", "val_macro_f1", "val_accuracy", "seconds"]
+# Settings a resumed run must share with the run that wrote last.pt (epochs may grow).
+RESUME_MUST_MATCH = ("model", "batch_size", "lr", "weight_decay", "seed", "pretrained", "max_items", "excluded")
 
 
 @dataclass
@@ -57,6 +59,16 @@ def make_dataset(cfg: ShotTrainConfig, match_ids: list[str], augment: bool):
         items = [items[i] for i in keep]
     cls = PoseStrokes if cfg.model == "pose" else ClipStrokes
     return cls(items, augment=augment, seed=cfg.seed)
+
+
+def make_train_loader(train_ds, cfg: ShotTrainConfig) -> DataLoader:
+    """Shuffled training batches; call train_ds.set_epoch(epoch) before iterating each epoch.
+
+    Workers are started afresh each epoch (no persistent_workers): a persistent worker keeps the dataset copy
+    it got in the first epoch, so set_epoch never reaches it and every epoch repeats the same augmentation.
+    """
+    return DataLoader(train_ds, batch_size=cfg.batch_size, shuffle=True, num_workers=cfg.num_workers,
+                      drop_last=len(train_ds) > cfg.batch_size, generator=torch.Generator().manual_seed(cfg.seed))
 
 
 def lr_factor(step: int, total: int, warmup: int) -> float:
@@ -96,8 +108,14 @@ def train_shots(cfg: ShotTrainConfig) -> Path:
         print(f"excluded matches: {', '.join(excluded)}", flush=True)
     out = Path(cfg.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    config = {k: str(v) if isinstance(v, Path) else v for k, v in asdict(cfg).items()}
-    (out / "config.json").write_text(json.dumps({**config, "excluded": excluded}, indent=2), encoding="utf-8")
+    config = {**{k: str(v) if isinstance(v, Path) else v for k, v in asdict(cfg).items()}, "excluded": excluded}
+    if (out / "last.pt").exists() and (out / "config.json").exists():
+        saved = json.loads((out / "config.json").read_text(encoding="utf-8"))
+        changed = [k for k in RESUME_MUST_MATCH if saved.get(k) != config[k]]
+        if changed:
+            raise ValueError(f"{out} holds a run with different {', '.join(changed)}; "
+                             "use a new --out-dir (only --epochs may change when resuming)")
+    (out / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     torch.manual_seed(cfg.seed)
     device = torch.device(cfg.device or ("cuda" if torch.cuda.is_available() else "cpu"))
     train_ds = make_dataset(cfg, splits["train"], augment=True)
@@ -108,15 +126,13 @@ def train_shots(cfg: ShotTrainConfig) -> Path:
     loss_fn = nn.CrossEntropyLoss(weight=class_weights(train_ds.labels, N_CLASSES).to(device))
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     scaler = torch.amp.GradScaler(device.type, enabled=cfg.amp and device.type == "cuda")
-    loader = DataLoader(train_ds, batch_size=cfg.batch_size, shuffle=True, num_workers=cfg.num_workers,
-                        drop_last=len(train_ds) > cfg.batch_size, persistent_workers=cfg.num_workers > 0,
-                        generator=torch.Generator().manual_seed(cfg.seed))
+    loader = make_train_loader(train_ds, cfg)
     total = cfg.epochs * len(loader)
     warmup = min(len(loader), max(1, total // 10))
 
     start_epoch, step, best_f1, rows = 1, 0, -1.0, []
     if (out / "last.pt").exists():
-        state = torch.load(out / "last.pt", map_location=device, weights_only=False)
+        state = torch.load(out / "last.pt", map_location=device, weights_only=True)
         if state["model_kind"] != cfg.model:
             raise ValueError(f"{out} holds a {state['model_kind']} run, not {cfg.model}")
         model.load_state_dict(state["model"])
@@ -159,7 +175,7 @@ def train_shots(cfg: ShotTrainConfig) -> Path:
         torch.save({"model": model.state_dict(), "optimizer": opt.state_dict(), "scaler": scaler.state_dict(),
                     "model_kind": cfg.model, "epoch": epoch, "step": step, "best_f1": best_f1}, out / "last.pt")
 
-    model.load_state_dict(torch.load(out / "best.pt", map_location=device, weights_only=False)["model"])
+    model.load_state_dict(torch.load(out / "best.pt", map_location=device, weights_only=True)["model"])
     for name, ds in (("val", val_ds), ("test", test_ds)):
         write_predictions(out / f"predictions_{name}.csv", ds, predict(model, ds, cfg, device))
     return out / "best.pt"
