@@ -13,7 +13,7 @@ REPO = "https://github.com/Alb138/badminton-rally-analyzer"
 REF = "main"  # scripts/kaggle_prepare.py replaces this with the exact commit to run
 SMOKE = False  # True: 3 rallies of one test match
 TRACKNET_SHA256 = "fe5de428c59a23943e0eca1649c2fdcedbd6a2b5ef520e60dc13f1e019419307"  # models/tracknet_best.pt
-ANNOTATIONS = "https://codeload.github.com/wywyWang/CoachAI-Projects/tar.gz/main"
+ANNOTATIONS = "https://codeload.github.com/wywyWang/CoachAI-Projects/tar.gz/fa308346520b23a96d34827678ffa58d107e31b8"  # last ShuttleSet change, 2023-08-06
 
 
 def sh(cmd: str) -> None:

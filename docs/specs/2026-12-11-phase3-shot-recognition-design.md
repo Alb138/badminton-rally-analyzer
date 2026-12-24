@@ -90,3 +90,11 @@ Also measure the Phase 1 rule-based **hit detection** against ShuttleSet's label
 - Exact hyperparameters, epochs within the 12 h limit, the JPEG quality, and how output files are laid out within the choices above.
 - How to throttle and retry YouTube downloads.
 - Batch sizes that fit a T4.
+
+## As built (added 2026-12-24)
+What changed on the way, and why. Results: [`docs/results/shots.md`](../results/shots.md), [`docs/results/hits.md`](../results/hits.md).
+- **Approach B, not A.** YouTube began asking Kaggle's addresses to "confirm you're not a bot" on the first full run, so the videos run was retired. Only the labelled rallies are downloaded on the user's own connection (`scripts/download_rally_clips.py`): 3,497 rallies from 42 matches, about 3 GB, each cut from 1 s before its first hit to 1 s after its last. They are uploaded once as a private Kaggle dataset, and the rest of the chain runs on Kaggle as designed.
+- **Checks moved to the download.** Each clip's frame rate and frame count are checked against the labels as it is saved; every clip matched its annotation frame rate. One match needed YouTube's HLS stream because its direct stream was refused.
+- **Two training matches left out** (`configs/shuttleset_excluded.yaml`): their YouTube video does not line up with the labels. Validation and test are unchanged.
+- **Hit-detection evaluation** reads the same rally clips and takes the Phase 2 TrackNet weights straight from that run's output, so nothing extra is uploaded.
+- **Inference speed** is measured on the laptop GPU (`scripts/time_shot_classifiers.py`) rather than on Kaggle.

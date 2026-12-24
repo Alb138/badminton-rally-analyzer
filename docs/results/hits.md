@@ -34,13 +34,17 @@ Every labelled hit in the rally clips of the held-out test matches; a detection 
 - **Where the misses are** (recall by labelled hit):
   - near-side hitter 0.70, far-side hitter 0.49: far from the camera the shuttle is small and its turn
     spans few pixels;
-  - serves 0.40 and the last hit of a rally 0.43, against 0.60 overall: at the start the shuttle is often
-    not yet tracked, and at the end the rally is over before a turn shows;
+  - serves 0.40 and the last hit of a rally 0.43, against 0.62 for the hits in between: at the start the
+    shuttle is often not yet tracked, and at the end the rally is over before a turn shows;
   - hits whose position ShuttleSet left blank 0.10 (147 hits): mostly broadcast close-ups, where the
     shuttle is out of view.
 - **Hitter side.** Of the matched hits, 87% are given to the player on the right side of the net.
 - **Effect on shot labels.** The shot models were scored on labelled hits (`shots.md`). In the full
   pipeline a shot only gets a label if its hit is found, and 13% of found hits are given to
   the wrong player, whose crop the video model then classifies.
-- **Per-rally data.** `hits_eval.csv` (this folder) holds every rally's labelled and detected hit frames;
-  `uv run python scripts/eval_hits.py score --input docs/results/hits_eval.csv` recomputes the tables.
+- **Duplicate labels.** 34 labelled hits share their frame with another hit of the same rally in
+  ShuttleSet; only one of each pair can be matched, so they count as misses (recall would be 0.587
+  without them).
+- **Per-rally data.** `hits_run/` holds every rally's labelled and detected hit frames (`hits_eval.csv`)
+  and the run's settings; `uv run python scripts/eval_hits.py score --input docs/results/hits_run/hits_eval.csv`
+  recomputes this page.

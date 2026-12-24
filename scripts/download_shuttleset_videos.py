@@ -1,6 +1,7 @@
 """Download the ShuttleSet match videos (720p, video only) and check each against its annotations.
 
-Meant to run on Kaggle (see kaggle/videos/). Usage:
+Legacy: YouTube now blocks Kaggle's addresses, so Phase 3 downloads only the labelled rallies on your own
+connection instead (scripts/download_rally_clips.py, docs/training.md). Kept for full-video checks. Usage:
   python scripts/download_shuttleset_videos.py --annotations data/raw/shuttleset/set \
       --splits configs/splits/shuttleset.json --out /kaggle/working/videos --report /kaggle/working/videos_report.csv
 """

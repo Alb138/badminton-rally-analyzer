@@ -61,7 +61,7 @@ def main() -> int:
                         default=Path("data/raw/nycu/TrackNetV2/TrackNetV2/Professional"))
     parser.add_argument("--upload", type=Path, default=Path("data/kaggle_upload"))
     parser.add_argument("--out", type=Path, default=Path("outputs/kaggle_push"))
-    parser.add_argument("--kernels", nargs="*", choices=None, help="only these runs (default: all)")
+    parser.add_argument("--kernels", nargs="*", choices=list(KERNELS), help="only these runs (default: all)")
     parser.add_argument("--rallies-dataset", action="store_true",
                         help="write the private dataset metadata into --rallies-upload (nothing is copied)")
     parser.add_argument("--rallies-upload", type=Path, default=Path("data/rally_upload"),

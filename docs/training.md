@@ -90,7 +90,7 @@ YouTube blocks video downloads from Kaggle ("Sign in to confirm you're not a bot
 rallies are downloaded on your own connection and uploaded once as a private dataset. Everything else
 runs on Kaggle.
 
-### 1. Download the labelled rallies (local, about 2.2-2.7 GB)
+### 1. Download the labelled rallies (local, about 3 GB)
 
 ```bash
 uv run python scripts/download_rally_clips.py --annotations data/raw/shuttleset/set --out data/rally_clips
