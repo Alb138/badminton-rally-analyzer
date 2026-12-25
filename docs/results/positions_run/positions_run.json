@@ -2,8 +2,14 @@
   "split": "test",
   "rallies": 485,
   "failed_clips": [],
+  "hits": 4956,
+  "left_out": {
+    "no_position": 147,
+    "same_side": 1,
+    "past_end": 0
+  },
   "date": "2026-12-25",
-  "commit": "6bdce35",
+  "commit": "155a6ec",
   "pose_weights": "yolov8m-pose.pt",
   "conf": 0.3,
   "side_margin_m": 0.75,

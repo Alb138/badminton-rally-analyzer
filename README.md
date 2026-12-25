@@ -13,16 +13,16 @@ Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-1
 
 ![Rally report for one 13-second rally](docs/results/rally_report_example.png)
 
-This one is from a test match the shuttle tracker never trained on. The report leads with movement because player positions are the more reliable part. It only ever counts shots as "found", since the pipeline misses about 4 in 10 (see hit detection below), and it warns when a player was out of view too often for the distance to be trusted.
+This one is from a test match the shuttle tracker never trained on. The report leads with movement because player positions are the more reliable part. It only ever counts shots as "found", since the pipeline misses about 4 in 10 (see hit detection below), and it warns when a player was missed so often that the distance is probably too low. Distances are estimates: there are no labels to check them against frame by frame.
 
 Positions were checked against ShuttleSet's hand labels at 4,808 hits in 6 held-out matches:
 
-| Player | Found | Median error | Within 1 m |
+| Player | Found | Median error when found | Found and within 1 m |
 | --- | --- | --- | --- |
 | Near | 100.0% | 0.51 m | 91.8% |
-| Far | 83.4% | 0.85 m | 65.7% |
+| Far | 83.4% | 0.85 m | 54.8% |
 
-The far player's positions also sit about 0.76 m too far from the camera. Details: [`docs/results/positions.md`](docs/results/positions.md).
+The far player is the weak spot. They are missed more often close to the net and at the back line, and they are typically placed 0.76 m further from the camera than the label. Part of that gap is a difference in definition: the labels usually mark one foot, the pipeline the midpoint between the ankles. Details: [`docs/results/positions.md`](docs/results/positions.md).
 
 ## Shuttle tracking results
 
