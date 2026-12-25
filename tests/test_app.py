@@ -10,7 +10,8 @@ import pytest
 
 from badminton_analyzer import app
 from badminton_analyzer.app import (
-    Limits, add_corner, analyze, check_clip, clean_regularly, clear_old, draw_corner_markers, frame_at, load_examples,
+    Limits, add_corner, analyze, check_clip, clean_regularly, clear_old, draw_corner_markers, frame_at,
+    load_examples,
 )
 from badminton_analyzer.shots import UnknownShotClassifier
 from badminton_analyzer.video_io import read_video_meta
@@ -91,7 +92,7 @@ def test_a_refused_clip_never_reaches_the_models(tmp_path):
 
 
 def test_messages_meant_for_the_visitor_are_passed_on(tmp_path):
-    # Hugging Face reports used-up GPU time as a gr.Error, which Gradio shows properly.
+    # Such as used-up GPU time, which tests/test_shared_gpu.py covers with the library's own error types.
     def detect(*args):
         raise gr.Error("GPU quota exceeded")
 
@@ -166,3 +167,80 @@ def test_a_clip_over_the_limit_is_refused_at_upload_before_any_clicking(tmp_path
     assert frame is None and "Trim" in status
     frame, _, _, status, *_ = on_upload(str(make_video(tmp_path / "ok.mp4", n_frames=20)))
     assert frame is not None and "corners" in status
+
+
+def test_badly_placed_corners_are_refused_before_any_gpu_time(tmp_path):
+    def detect(*args):
+        raise AssertionError("the models were used")
+
+    out = analyze(str(make_video(tmp_path / "v.mp4")), [(10, 10)] * 4, str(CONFIG), tmp_path, detect)
+    assert out[:3] == (None, None, None) and "corners" in out[3]
+
+
+def dependencies(demo):
+    """The app's events by what they call, as the browser gets them."""
+    names = {i: getattr(f.fn, "__name__", "") for i, f in demo.fns.items()}
+    return names, demo.config["dependencies"]
+
+
+def test_a_new_upload_stops_the_analysis_of_the_last_clip():
+    # Otherwise the last clip's results appear under the new one when they are ready.
+    names, deps = dependencies(app.build_app(str(CONFIG)))
+    [upload] = [d for d in deps if names[d["id"]] == "on_upload"]
+    [run] = [d for d in deps if names[d["id"]] == "run"]
+    assert any(run["id"] in d["cancels"] and d["targets"] == upload["targets"] for d in deps)
+
+
+def test_the_length_limit_is_given_in_the_clips_own_seconds(tmp_path):
+    video = make_video(tmp_path / "phone.mp4", n_frames=130, fps=60)
+    assert "2 seconds at this clip's 60 frames a second" in check_clip(str(video), Limits(max_frames=120))
+
+
+def test_without_limits_a_long_clip_is_not_read_to_its_end_on_upload(tmp_path, monkeypatch):
+    read_up_to = []
+    real = app.count_frames
+    monkeypatch.setattr(app, "count_frames", lambda path, stop_at: read_up_to.append(stop_at) or real(path, stop_at))
+    assert check_clip(str(make_video(tmp_path / "match.mp4", n_frames=40)), None) is None
+    assert read_up_to == [1]
+
+
+def test_the_frame_slider_reaches_the_end_when_the_container_does_not_state_its_length(tmp_path, monkeypatch):
+    real = app.read_video_meta
+    monkeypatch.setattr(app, "read_video_meta", lambda p: replace(real(p), n_frames=0))
+    demo = app.build_app(str(CONFIG))
+    [on_upload] = [f.fn for f in demo.fns.values() if getattr(f.fn, "__name__", "") == "on_upload"]
+    assert on_upload(str(make_video(tmp_path / "v.webm.mp4", n_frames=40)))[4].maximum == 39
+
+
+def test_uploads_that_never_finished_are_cleared_and_nothing_else(tmp_path):
+    # Gradio writes an upload to a loose tmp* file and moves it into a folder once it is complete.
+    for name in ("tmpold", "tmpnew", "other.txt"):
+        (tmp_path / name).write_text("x")
+    (tmp_path / "tmpfolder").mkdir()
+    long_ago = time.time() - 7200
+    for name in ("tmpold", "other.txt", "tmpfolder"):
+        os.utime(tmp_path / name, (long_ago, long_ago))
+    app.clear_partial_uploads(tmp_path, 3600)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["other.txt", "tmpfolder", "tmpnew"]
+    app.clear_partial_uploads(tmp_path / "missing", 3600)
+
+
+def test_cleaning_goes_on_after_a_file_error(tmp_path, monkeypatch):
+    calls = []
+
+    def clear(folder, max_age_s):
+        calls.append(folder)
+        if len(calls) == 1:
+            raise PermissionError("in use")
+
+    monkeypatch.setattr(app, "clear_old", clear)
+    clean_regularly(tmp_path, max_age_s=3600, every_s=0.02, uploads=tmp_path)
+    deadline = time.time() + 5
+    while len(calls) < 2 and time.time() < deadline:
+        time.sleep(0.02)
+    assert len(calls) >= 2
+
+
+def test_the_uploaded_frame_is_forgotten_with_the_upload():
+    demo = app.build_app(str(CONFIG), keep_s=3600)
+    assert 3600 in [b.time_to_live for b in demo.blocks.values() if isinstance(b, gr.State)]

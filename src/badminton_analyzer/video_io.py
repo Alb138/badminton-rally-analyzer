@@ -19,7 +19,7 @@ def _open(path: Path) -> cv2.VideoCapture:
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"video not found: {path}")
-    cap = cv2.VideoCapture(str(path))
+    cap = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG)  # on Windows, the fallback can hang on a file without pictures
     if not cap.isOpened():
         raise ValueError(f"OpenCV cannot open video: {path}")
     return cap

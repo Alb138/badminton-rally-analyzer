@@ -1,3 +1,6 @@
+import subprocess
+
+import imageio_ffmpeg
 import pytest
 
 from badminton_analyzer.video_io import iter_frames, read_video_meta
@@ -18,3 +21,10 @@ def test_iter_frames_yields_bgr_frames(tmp_path):
 def test_read_video_meta_missing_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         read_video_meta(tmp_path / "nope.mp4")
+
+
+def test_a_file_with_sound_but_no_picture_is_refused(tmp_path):
+    sound = tmp_path / "sound.mp4"
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "anullsrc", "-t", "1", str(sound)], check=True)
+    with pytest.raises(ValueError):
+        read_video_meta(sound)

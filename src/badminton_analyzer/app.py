@@ -36,9 +36,6 @@ class Limits:
     max_height: int = 1080
 
 
-NO_LIMITS = Limits(max_frames=10**9, max_height=10**9)  # the local app: only checks that the file is a video
-
-
 @dataclass(frozen=True)
 class Example:
     title: str
@@ -54,20 +51,28 @@ def load_examples(folder: Path) -> list[Example]:
                     json.loads((Path(folder) / e["id"] / "stats.json").read_text(encoding="utf-8"))) for e in listed]
 
 
-def check_clip(video_path: str, limits: Limits) -> str | None:
-    """Why this clip can't be analyzed, in words for the visitor, or None when it can."""
+def check_clip(video_path: str, limits: Limits | None) -> str | None:
+    """Why this clip can't be analyzed, in words for the visitor, or None when it can.
+
+    Without limits (the local app), it only has to be a video.
+    """
     try:
         meta = read_video_meta(Path(video_path))
         n = meta.n_frames
-        if n <= limits.max_frames:  # containers can understate or omit their length
+        if limits is None:
+            n = count_frames(Path(video_path), 1)
+        elif n <= limits.max_frames:  # containers can understate or omit their length
             n = count_frames(Path(video_path), limits.max_frames + 1)
     except (OSError, ValueError):
         n = 0
     if n == 0:
         return "That file can't be read as a video. Try an MP4."
+    if limits is None:
+        return None
     if n > limits.max_frames:
-        return (f"This clip is too long: the limit is {limits.max_frames} frames, about {limits.max_frames / 30:.0f} "
-                "seconds at 30 frames a second. Trim it to one rally and upload it again.")
+        fps = meta.fps if 1 <= meta.fps <= 240 else 30  # some containers state no usable speed
+        return (f"This clip is too long: the limit is {limits.max_frames} frames, which is {limits.max_frames / fps:.0f} "
+                f"seconds at this clip's {fps:.0f} frames a second. Trim it to one rally and upload it again.")
     if min(meta.width, meta.height) > limits.max_height:
         return (f"This clip is too large ({meta.width}×{meta.height}): the limit is {limits.max_height}p. "
                 "Save it at a lower resolution and upload it again.")
@@ -82,11 +87,28 @@ def clear_old(folder: Path, max_age_s: float) -> None:
             shutil.rmtree(path, ignore_errors=True)
 
 
-def clean_regularly(folder: Path, max_age_s: float, every_s: float = 600) -> None:
-    """Keep clearing old results in the background, so they go even when nobody visits."""
+def clear_partial_uploads(folder: Path, max_age_s: float) -> None:
+    """Delete uploads that never finished, such as when the visitor left.
+
+    Gradio writes an upload to a loose tmp* file, moves it into a folder once it is complete, and only ever clears
+    the folders.
+    """
+    cutoff = time.time() - max_age_s
+    for path in Path(folder).glob("tmp*"):
+        if path.is_file() and path.stat().st_mtime < cutoff:
+            path.unlink(missing_ok=True)
+
+
+def clean_regularly(folder: Path, max_age_s: float, every_s: float = 600, uploads: Path | None = None) -> None:
+    """Keep clearing old results, and unfinished uploads, in the background, so they go even when nobody visits."""
     def loop():
         while True:
-            clear_old(folder, max_age_s)
+            for clear, path in ((clear_old, folder), (clear_partial_uploads, uploads)):
+                try:
+                    if path:
+                        clear(path, max_age_s)
+                except OSError as exc:  # a file in use or already gone; the next round tries again
+                    print(f"could not clear {path}: {exc}")
             time.sleep(every_s)
 
     threading.Thread(target=loop, daemon=True).start()
@@ -141,6 +163,7 @@ def analyze(video_path: str, points, config_path: str, output_root: Path = DEFAU
     if limits and (problem := check_clip(video_path, limits)):
         return None, None, None, problem
     try:
+        calibrate(points)  # badly placed corners are refused here, before any GPU time
         frames, shots = detect_fn(video_path, points, str(config_path))
         Path(output_root).mkdir(parents=True, exist_ok=True)
         # A unique folder: two visitors can upload the same file name in the same second.
@@ -176,10 +199,11 @@ def _example_tab(examples: Sequence[Example], note: str) -> None:
                outputs=results)
 
 
-def _upload_tab(run: Callable, note: str, limits: Limits | None) -> None:
-    gr.Markdown("Upload a singles rally clip, click the 4 outer court corners, then Analyze." + (f" {note}" if note else ""))
+def _upload_tab(run: Callable, note: str, limits: Limits | None, keep_s: int | None) -> None:
+    gr.Markdown("Upload a singles rally clip, click the 4 outer corners of the court (where the outermost lines meet), then "
+                "Analyze." + (f" {note}" if note else ""))
     points = gr.State([])
-    base_frame = gr.State(None)
+    base_frame = gr.State(None, time_to_live=keep_s)
     with gr.Row():
         video_in = gr.Video(label="Rally clip", sources=["upload"])
         with gr.Column():
@@ -193,11 +217,12 @@ def _upload_tab(run: Callable, note: str, limits: Limits | None) -> None:
 
     def on_upload(video_path):
         nothing = (None, None, None)  # the last clip's results would look like this one's
-        problem = check_clip(video_path, limits or NO_LIMITS) if video_path else ""
+        problem = check_clip(video_path, limits) if video_path else ""
         if not video_path or problem:
             return None, None, [], problem, gr.Slider(maximum=1, value=0), *nothing
         frame = frame_at(video_path, 0)
-        last = max(read_video_meta(Path(video_path)).n_frames - 1, 1)
+        n = read_video_meta(Path(video_path)).n_frames
+        last = max((n if n > 0 else count_frames(Path(video_path), 10**9)) - 1, 1)  # some containers don't state it
         return frame, frame, [], "Click the 4 outer court corners (0/4).", gr.Slider(maximum=last, value=0), *nothing
 
     def on_frame(video_path, index):
@@ -212,11 +237,13 @@ def _upload_tab(run: Callable, note: str, limits: Limits | None) -> None:
         pts = add_corner(pts, tuple(evt.index))
         return draw_corner_markers(base, pts), pts, f"Corners: {len(pts)}/4"
 
-    video_in.change(on_upload, inputs=video_in, outputs=[frame_img, base_frame, points, status, frame_slider, *results])
+    analysis = analyze_btn.click(run, inputs=[video_in, points], outputs=[*results, status])
+    # A new clip stops the analysis of the last one, whose results would otherwise appear under it.
+    video_in.change(on_upload, inputs=video_in, outputs=[frame_img, base_frame, points, status, frame_slider, *results],
+                    cancels=[analysis])
     frame_slider.release(on_frame, inputs=[video_in, frame_slider], outputs=[frame_img, base_frame, points, status])
     frame_img.select(on_click, inputs=[base_frame, points], outputs=[frame_img, points, status])
     reset_btn.click(lambda base: (base, [], "Corners reset (0/4)."), inputs=base_frame, outputs=[frame_img, points, status])
-    analyze_btn.click(run, inputs=[video_in, points], outputs=[*results, status])
 
 
 def build_app(config_path: str = DEFAULT_CONFIG, detect_fn: Callable = detect, limits: Limits | None = None,
@@ -225,7 +252,7 @@ def build_app(config_path: str = DEFAULT_CONFIG, detect_fn: Callable = detect, l
     """The app. With examples, it opens on them and moves uploads to a second tab.
 
     ``keep_s`` makes Gradio delete its copies of uploads and results after that many seconds; the results in
-    ``output_root`` are cleared by ``clean_regularly``.
+    ``output_root``, and uploads that never finished, are cleared by ``clean_regularly``.
     """
     def run(video_path, points):
         return analyze(video_path, points, config_path, output_root, detect_fn, limits)
@@ -236,9 +263,9 @@ def build_app(config_path: str = DEFAULT_CONFIG, detect_fn: Callable = detect, l
             with gr.Tab("See an example"):
                 _example_tab(examples, example_note)
             with gr.Tab("Analyze your own clip"):
-                _upload_tab(run, note, limits)
+                _upload_tab(run, note, limits, keep_s)
         else:
-            _upload_tab(run, note, limits)
+            _upload_tab(run, note, limits, keep_s)
     return demo
 
 

@@ -14,20 +14,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "badminton-rally-analyzer"
 WEIGHTS = ("tracknet_best.pt", "shot_video_best.pt")
-PINNED = {"torch": "torch==2.11.0", "torchvision": "torchvision==0.26.0",  # supported by ZeroGPU
-          "ultralytics": "ultralytics==8.4.213"}  # all as in uv.lock
 NOT_ON_THE_PAGE = {"yt-dlp", "gradio"}  # downloading training videos; set by sdk_version in space/README.md
 MADE_BY = ".made_by_publish_py"
 
 
 def requirements() -> str:
+    """The project's packages at the versions in uv.lock, so a rebuild of the page can't change them."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    lines = ["spaces"]
-    for dep in project["dependencies"]:
-        name = dep.split(">=")[0].strip()
-        if name not in NOT_ON_THE_PAGE:
-            lines.append(PINNED.get(name, dep))
-    return "\n".join(lines) + "\n"
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    version = {p["name"]: p["version"].split("+")[0] for p in lock["package"]}  # without "+cu128", a build for this laptop
+    names = [dep.split(">=")[0].strip() for dep in project["dependencies"]]
+    return "\n".join(f"{n}=={version[n]}" for n in ["spaces", *names] if n not in NOT_ON_THE_PAGE) + "\n"
 
 
 def model_card() -> str:
@@ -49,7 +46,8 @@ def assemble(user: str, out: Path, examples: Path) -> Path:
     (out / "configs").mkdir()
     shutil.copyfile(ROOT / "configs" / "pipeline.yaml", out / "configs" / "pipeline.yaml")
     shutil.copyfile(ROOT / "LICENSE", out / "LICENSE")
-    shutil.copyfile(ROOT / "space" / "app.py", out / "app.py")
+    for name in ("app.py", "shared_gpu.py"):
+        shutil.copyfile(ROOT / "space" / name, out / name)
     (out / "README.md").write_text((ROOT / "space" / "README.md").read_text(encoding="utf-8").replace("{user}", user),
                                    encoding="utf-8")
     (out / "requirements.txt").write_text(requirements(), encoding="utf-8")

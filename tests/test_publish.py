@@ -20,7 +20,7 @@ def examples(tmp_path):
 
 def test_the_space_folder_has_everything_the_app_needs(tmp_path, examples):
     out = assemble(USER, tmp_path / "space", examples)
-    for name in ("app.py", "README.md", "requirements.txt", "LICENSE", "configs/pipeline.yaml", "examples/examples.json",
+    for name in ("app.py", "shared_gpu.py", "README.md", "requirements.txt", "LICENSE", "configs/pipeline.yaml", "examples/examples.json",
                  "examples/one/annotated.mp4", "badminton_analyzer/app.py", "badminton_analyzer/pipeline.py"):
         assert (out / name).is_file(), name
 
@@ -40,11 +40,12 @@ def test_only_a_folder_it_made_is_ever_replaced(tmp_path, examples):
     assert (tmp_path / "mine" / "thesis.txt").exists()
 
 
-def test_requirements_follow_the_project_with_the_gpu_versions_fixed():
+def test_requirements_are_the_projects_at_the_versions_it_was_tested_with():
     lines = requirements().splitlines()
     names = [re.split(r"[=<>\[ ]", line)[0] for line in lines]
-    assert "torch==2.11.0" in lines and any(line.startswith("torchvision==") for line in lines)
-    assert "ultralytics" in names and "spaces" in names
+    assert all(re.fullmatch(r"[a-z0-9-]+==[0-9.]+", line) for line in lines), lines  # and no "+cu128" builds
+    assert "torch==2.11.0" in lines  # supported by ZeroGPU
+    assert {"torchvision", "ultralytics", "spaces", "numpy", "opencv-python"} <= set(names)
     assert "yt-dlp" not in names  # only for downloading training videos
     assert "gradio" not in names  # the Space's own setting picks its version
 

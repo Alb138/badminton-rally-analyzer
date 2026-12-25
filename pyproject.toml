@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "spaces==0.53.0"]  # spaces: the shared GPU's real error types, as on the public page
 tracknetv3 = [
     "parse>=1.22.4",
     "pycocotools>=2.0.11",

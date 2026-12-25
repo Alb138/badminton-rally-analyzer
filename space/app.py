@@ -7,10 +7,12 @@ from pathlib import Path
 
 import spaces  # must be imported before torch
 import torch
+from gradio.utils import get_upload_folder
 from huggingface_hub import hf_hub_download
 
 from badminton_analyzer import app
 from badminton_analyzer.video_io import count_frames
+from shared_gpu import explain_errors
 
 CONFIG = "configs/pipeline.yaml"
 OUTPUT = Path("outputs")
@@ -21,8 +23,8 @@ INTRO = ("This project finds the shuttle, both players and their shots in a vide
          "[How it works and how well](https://github.com/Alb138/badminton-rally-analyzer)")
 CREDIT = ("Three rallies from matches none of the models trained on, chosen by length rather than by result. "
           "Footage: [NYCU Shuttlecock Trajectory Dataset](https://hackmd.io/@TUIK/rJkRW54cU).")
-NOTE = (f"One rally, up to {LIMITS.max_frames // 30} seconds and {LIMITS.max_height}p, filmed from behind the court with "
-        "all four corners in view. Uploads are deleted after about an hour. This page runs on a shared GPU with a daily "
+NOTE = (f"One rally, up to {LIMITS.max_frames // 30} seconds ({LIMITS.max_frames // 60} at 60 frames a second) and "
+        f"{LIMITS.max_height}p, filmed from behind the court with all four corners in view. Uploads are deleted after about an hour. This page runs on a shared GPU with a daily "
         "limit per visitor; signing in to Hugging Face raises it.")
 
 for name in ("tracknet_best.pt", "shot_video_best.pt"):
@@ -40,11 +42,11 @@ def gpu_seconds(video_path, points, config_path) -> int:
     return 15 + count_frames(Path(video_path), LIMITS.max_frames) // 12
 
 
-gpu_detect = spaces.GPU(duration=gpu_seconds)(app.detect)
+gpu_detect = explain_errors(spaces.GPU(duration=gpu_seconds)(app.detect))
 
-app.clean_regularly(OUTPUT, KEEP_S)
+app.clean_regularly(OUTPUT, KEEP_S, uploads=Path(get_upload_folder()))
 demo = app.build_app(CONFIG, detect_fn=gpu_detect, limits=LIMITS, examples=app.load_examples(Path("examples")),
                      intro=INTRO, example_note=CREDIT, note=NOTE, output_root=OUTPUT, keep_s=KEEP_S)
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(max_file_size="200mb")
