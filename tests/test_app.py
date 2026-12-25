@@ -30,11 +30,12 @@ def test_frame_at_returns_requested_frame(tmp_path):
 
 def test_analyze_needs_four_corners(tmp_path):
     assert analyze(str(make_video(tmp_path / "a.mp4")), [(1, 1)], str(CONFIG), tmp_path) == (
-        None, None, "Click all 4 court corners first (1/4)."
+        None, None, None, "Click all 4 court corners first (1/4)."
     )
 
 
 def test_analyze_runs_pipeline(monkeypatch, tmp_path):
     monkeypatch.setattr(app, "get_components", lambda cfg: (FakeTracker(), FakePose(), UnknownShotClassifier()))
-    video_out, stats, status = analyze(str(make_video(tmp_path / "a b.mp4", n_frames=60)), CLICKS_160, str(CONFIG), tmp_path)
-    assert Path(video_out).exists() and stats["n_frames"] == 60 and status.startswith("Done")
+    video_out, report, stats, status = analyze(str(make_video(tmp_path / "a b.mp4", n_frames=60)), CLICKS_160, str(CONFIG), tmp_path)
+    assert Path(video_out).exists() and Path(report).name == "report.png" and Path(report).exists()
+    assert stats["n_frames"] == 60 and status.startswith("Done") and "found" in status

@@ -64,6 +64,10 @@ def score(args) -> int:
              "distances on the court, over the positions where the player was found.", "",
              header[0].format("Player"), header[1], fmt_row("both", score_positions(rows)),
              *(fmt_row(f"{side} player", score_positions(rows[rows["side"] == side])) for side in ("near", "far")),
+             "", "Typical offset away from the camera (positive: placed too far from it):", "",
+             "| Player | Median offset |", "| --- | --- |",
+             *(f"| {side} player | {score_positions(rows[rows['side'] == side])['away_m']:+.2f} m |"
+               for side in ("near", "far")),
              "", "### Per match", "", header[0].format("Match"), header[1],
              *(fmt_row(match, score_positions(g)) for match, g in rows.groupby("match_id"))]
     info_path = args.input.with_name("positions_run.json")

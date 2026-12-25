@@ -1,0 +1,11 @@
+{
+  "split": "test",
+  "rallies": 485,
+  "failed_clips": [],
+  "date": "2026-12-25",
+  "commit": "6bdce35",
+  "pose_weights": "yolov8m-pose.pt",
+  "conf": 0.3,
+  "side_margin_m": 0.75,
+  "end_margin_m": 2.0
+}

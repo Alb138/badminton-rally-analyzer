@@ -1,4 +1,4 @@
-"""End-to-end pipeline: rally clip -> frames/shots tables, stats JSON and annotated video.
+"""End-to-end pipeline: rally clip -> frames/shots tables, stats JSON, report picture and annotated video.
 
 CLI: badminton-analyze VIDEO --calib CAL.json [--out DIR] [--config configs/pipeline.yaml]
 """
@@ -14,6 +14,7 @@ from badminton_analyzer.court import CourtCalibration, load_calibration
 from badminton_analyzer.hits import HitParams, detect_hits
 from badminton_analyzer.pose import PoseEstimator, YoloPoseEstimator, extract_players
 from badminton_analyzer.render import RenderParams, render_video
+from badminton_analyzer.report import draw_report
 from badminton_analyzer.schema import validate_frames, validate_shots
 from badminton_analyzer.shots import ShotClassifier, build_shots_table
 from badminton_analyzer.stats import rally_stats
@@ -36,6 +37,7 @@ class PipelineOutputs:
     frames_path: Path
     shots_path: Path
     stats_path: Path
+    report_path: Path
     video_path: Path
 
 
@@ -103,12 +105,14 @@ def run_pipeline(
         frames_path=out_dir / "frames.parquet",
         shots_path=out_dir / "shots.parquet",
         stats_path=out_dir / "stats.json",
+        report_path=out_dir / "report.png",
         video_path=out_dir / "annotated.mp4",
     )
     frames.to_parquet(outputs.frames_path, index=False)
     shots.to_parquet(outputs.shots_path, index=False)
     stats = rally_stats(frames, shots, fps)
     outputs.stats_path.write_text(json.dumps(stats, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    draw_report(frames, shots, stats, outputs.report_path)
     render_video(video_path, frames, shots, outputs.video_path, cfg.render)
     return outputs
 
@@ -125,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     tracker, pose, classifier = build_default_components(cfg)
     out_dir = args.out or Path("outputs") / args.video.stem
     outputs = run_pipeline(args.video, load_calibration(args.calib), out_dir, tracker, pose, classifier, cfg)
-    for path in (outputs.video_path, outputs.stats_path, outputs.frames_path, outputs.shots_path):
+    for path in (outputs.video_path, outputs.report_path, outputs.stats_path, outputs.frames_path, outputs.shots_path):
         print(path)
     return 0
 

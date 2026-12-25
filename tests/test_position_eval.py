@@ -90,6 +90,7 @@ def test_score_counts_unseen_players_in_seen_but_not_in_the_error():
     s = score_positions(rows)
     assert s["n"] == 4 and s["seen"] == 0.75
     assert s["median_m"] == pytest.approx(0.5) and s["within_1m"] == pytest.approx(2 / 3)
+    assert s["away_m"] == pytest.approx(-0.4)  # median of label_y - y: these sit nearer the camera than the label
     empty = score_positions(rows.iloc[0:0])
     assert empty["n"] == 0 and math.isnan(empty["seen"]) and math.isnan(empty["median_m"])
 
@@ -105,4 +106,5 @@ def test_score_command_writes_per_side_and_per_match_tables(tmp_path):
     text = page.read_text(encoding="utf-8")
     assert "| near player | 2 | 100.0% | 0.30 m |" in text
     assert "| far player | 2 | 50.0% | 1.50 m |" in text
+    assert "| near player | -0.30 m |" in text and "| far player | -1.50 m |" in text  # away from the camera
     assert "| A |" in text and "| B |" in text and "<!-- results:start -->" in text

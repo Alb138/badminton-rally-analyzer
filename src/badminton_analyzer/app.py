@@ -1,4 +1,4 @@
-"""Local Gradio app: upload a rally clip, click the 4 court corners, get the annotated video and stats.
+"""Local Gradio app: upload a rally clip, click the 4 court corners, get the annotated video and a rally report.
 
 Run: uv run python -m badminton_analyzer.app
 """
@@ -55,11 +55,11 @@ def get_components(config_path: str):
 
 def analyze(
     video_path: str, points, config_path: str, output_root: Path = Path("outputs/app")
-) -> tuple[str | None, dict | None, str]:
+) -> tuple[str | None, str | None, dict | None, str]:
     if not video_path:
-        return None, None, "Upload a rally clip first."
+        return None, None, None, "Upload a rally clip first."
     if len(points) < 4:
-        return None, None, f"Click all 4 court corners first ({len(points)}/4)."
+        return None, None, None, f"Click all 4 court corners first ({len(points)}/4)."
     try:
         cfg = load_pipeline_config(Path(config_path))
         tracker, pose, classifier = get_components(str(config_path))
@@ -67,8 +67,9 @@ def analyze(
         outputs = run_pipeline(Path(video_path), calibrate(points), out_dir, tracker, pose, classifier, cfg)
         stats = json.loads(outputs.stats_path.read_text(encoding="utf-8"))
     except Exception as exc:  # shown to the user instead of crashing the app
-        return None, None, f"Error: {exc}"
-    return str(outputs.video_path), stats, f"Done: {stats['n_shots']} shots detected in {stats['duration_s']} s of video."
+        return None, None, None, f"Error: {exc}"
+    done = f"Done: {stats['n_shots']} shots found in {stats['duration_s']} s of video."
+    return str(outputs.video_path), str(outputs.report_path), stats, done
 
 
 def build_app(config_path: str = DEFAULT_CONFIG) -> gr.Blocks:
@@ -88,6 +89,8 @@ def build_app(config_path: str = DEFAULT_CONFIG) -> gr.Blocks:
         status = gr.Markdown()
         with gr.Row():
             video_out = gr.Video(label="Annotated rally")
+            report_out = gr.Image(label="Rally report", type="filepath", interactive=False)
+        with gr.Accordion("Raw numbers", open=False):
             stats_out = gr.JSON(label="Rally stats")
 
         def on_upload(video_path):
@@ -115,7 +118,7 @@ def build_app(config_path: str = DEFAULT_CONFIG) -> gr.Blocks:
         reset_btn.click(lambda base: (base, [], "Corners reset (0/4)."), inputs=base_frame,
                         outputs=[frame_img, points, status])
         analyze_btn.click(lambda v, pts: analyze(v, pts, config_path), inputs=[video_in, points],
-                          outputs=[video_out, stats_out, status])
+                          outputs=[video_out, report_out, stats_out, status])
     return demo
 
 

@@ -73,10 +73,14 @@ def evaluate_positions(manifest: pd.DataFrame, clips_root: Path, strokes: pd.Dat
 
 
 def score_positions(rows: pd.DataFrame) -> dict:
-    """How often the player was found, and how far the found position is from the label, in metres."""
+    """How often the player was found, and how far the found position is from the label, in metres.
+
+    `away_m` is the typical offset away from the camera: positive when players are placed too far from it.
+    """
     err = np.hypot(rows["x"] - rows["label_x"], rows["y"] - rows["label_y"]).dropna()
     nan = float("nan")
     return {"n": len(rows), "seen": len(err) / len(rows) if len(rows) else nan,
             "median_m": float(err.median()) if len(err) else nan,
             "p90_m": float(err.quantile(0.9)) if len(err) else nan,
-            "within_1m": float((err <= 1).mean()) if len(err) else nan}
+            "within_1m": float((err <= 1).mean()) if len(err) else nan,
+            "away_m": float((rows["label_y"] - rows["y"]).median()) if len(err) else nan}

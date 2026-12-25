@@ -21,6 +21,8 @@ LOW_COVERAGE = 0.9  # seen in fewer frames than this: distance only counts movem
 CELL_M = 0.5  # about the typical position error, so finer cells would show noise
 # Shares of labelled hits found on the ShuttleSet test matches: docs/results/hits.md.
 HITS_FOUND = {"all": 0.58, "near": 0.70, "far": 0.49}
+# Median distance between found and labelled positions on the same matches: docs/results/positions.md.
+POSITION_ERROR_M = {"near": 0.51, "far": 0.85}
 PLAYER_NAMES = {"near": "Near player", "far": "Far player"}
 ROOM_X, ROOM_BACK = 1.0, 2.5  # metres shown beyond the lines, a little more than the pipeline's court margins
 LABEL_PT = 8
@@ -134,7 +136,9 @@ def build_figure(frames: pd.DataFrame, shots: pd.DataFrame, stats: dict) -> Figu
     _draw_timeline(line, stats["shots"], duration or 1.0, 0.87 * 8)
     note = (f"Shots found: {shot_summary(stats['shot_counts'])}. On professional test matches the pipeline finds "
             f"{HITS_FOUND['all']:.0%} of shots ({HITS_FOUND['near']:.0%} of the near player's, "
-            f"{HITS_FOUND['far']:.0%} of the far player's), so this rally probably had more.")
+            f"{HITS_FOUND['far']:.0%} of the far player's), so this rally probably had more. Positions are "
+            f"typically off by {POSITION_ERROR_M['near']:.2f} m for the near player and "
+            f"{POSITION_ERROR_M['far']:.2f} m for the far one.")
     fig.text(0.06, 0.055, textwrap.fill(note, 118), fontsize=8.5, color=TEXT_2, va="top")
     return fig
 
