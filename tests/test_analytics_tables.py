@@ -133,3 +133,12 @@ def test_an_exact_duplicate_stroke_is_dropped():
     s = strokes_of([rally + [dict(rally[1])]])  # ShuttleSet repeats one stroke row exactly in one match
     assert list(s.stroke) == [1, 2, 3]
     assert build_rallies(s).length.tolist() == [3]
+
+
+def test_unlabelled_points_are_points_in_the_final_scores_with_no_labelled_rally():
+    from badminton_analyzer.analytics.tables import unlabelled_points
+    s = strokes_of([raw_rally("M1", "set1", 1, "AB", (1, 0), OUT),
+                    raw_rally("M1", "set1", 2, "AB", (3, 0), OUT, getpoint="A"),  # one rally missing before this
+                    raw_rally("M1", "set2", 1, "AB", (0, 1), WINNER)])
+    t = unlabelled_points(s, build_rallies(s)).set_index("event")
+    assert t.loc["MS", ["points", "rallies", "unlabelled"]].tolist() == [4, 3, 1]

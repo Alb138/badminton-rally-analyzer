@@ -128,3 +128,13 @@ def build_rallies(strokes: pd.DataFrame) -> pd.DataFrame:
         "ender": ender, "last_shot": last.shot, "serve_kind": first.raw_type.map(SERVE_KIND).fillna(UNKNOWN),
     })
     return rallies.reset_index()
+
+
+def unlabelled_points(strokes: pd.DataFrame, rallies: pd.DataFrame) -> pd.DataFrame:
+    """Per event: points in the final set scores, labelled rallies, and the points no labelled rally explains."""
+    finals = strokes[strokes["last"]].groupby(["match_id", "set_id"]).tail(1)
+    points = (finals.score_a + finals.score_b).groupby(finals.event).sum()
+    labelled = rallies.groupby("event").size()
+    out = pd.DataFrame({"points": points, "rallies": labelled}).fillna(0).astype(int)
+    out["unlabelled"] = out.points - out.rallies
+    return out.rename_axis("event").reset_index()
