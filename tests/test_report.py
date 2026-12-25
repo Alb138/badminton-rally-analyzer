@@ -1,36 +1,102 @@
-from badminton_analyzer.tracking.report import END, START, per_match, render, write_results
+import imageio.v3 as iio
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+
+from badminton_analyzer.report import build_figure, draw_report, player_lines, shot_summary, stagger
+from badminton_analyzer.schema import empty_shots_table
+from badminton_analyzer.shots import build_shots_table
+from badminton_analyzer.stats import rally_stats
+from tests.helpers import build_frames
+
+FPS = 30.0
 
 
-def summary(tracker, split, rallies):  # rallies: (match, tp, fp1, fp2, fn, tn)
-    per_rally = [{"match": m, "rally": f"r{i}", "frames": tp + fp1 + fp2 + fn + tn, "seconds": 1.0,
-                  "counts": {"tp": tp, "fp1": fp1, "fp2": fp2, "fn": fn, "tn": tn}}
-                 for i, (m, tp, fp1, fp2, fn, tn) in enumerate(rallies)]
-    tot = {k: sum(r["counts"][k] for r in per_rally) for k in ("tp", "fp1", "fp2", "fn", "tn")}
-    return {"tracker": tracker, "split": split, "counts": tot, "precision": 0.5, "recall": 0.5, "f1": 0.5,
-            "accuracy": 0.5, "frames": sum(r["frames"] for r in per_rally), "fps": 10.0,
-            "per_rally": per_rally, "provenance": {"scored": "2026-12-11", "weights_sha256": {"weights": "abcdef123456"}}}
+def rally(n=150, near=True, far=True):
+    f = build_frames(n)
+    for pid, seen, y0, y1 in (("near", near, 8.0, 12.0), ("far", far, 2.0, 5.0)):
+        if seen:
+            f[f"{pid}_detected"] = True
+            f[f"{pid}_court_x"] = 3.0
+            f[f"{pid}_court_y"] = np.linspace(y0, y1, n)
+    return f
 
 
-def test_per_match_sums_rallies_of_each_match():
-    s = summary("yolo", "test", [("Test/match1", 8, 0, 0, 2, 0), ("Test/match1", 2, 0, 0, 0, 0),
-                                 ("Test/match3", 1, 9, 0, 0, 0)])
-    rows = per_match(s)
-    assert rows["Test/match1"]["f1"] == 2 * 1.0 * (10 / 12) / (1.0 + 10 / 12)  # P 1.0, R 10/12
-    assert rows["Test/match3"]["counts"]["fp1"] == 9 and rows["Test/match3"]["precision"] == 0.1
+def shots_of(frames, hits, types):
+    return build_shots_table(frames, pd.DataFrame({"hit_frame": [h for h, _ in hits], "hitter": [p for _, p in hits]}),
+                             types)
 
 
-def test_render_shows_per_match_f1_and_provenance():
-    text = render([summary("yolo", "test", [("Test/match1", 8, 2, 0, 0, 0), ("Test/match3", 1, 9, 0, 0, 0)])],
-                  ["test"])
-    assert "| Test/match3 |" in text and "0.182" in text  # match3's F1 for yolo: P 0.1, R 1.0
-    assert "abcdef12" in text and "2026-12-11" in text
+def texts(fig):
+    return [t.get_text() for t in fig.findobj(lambda a: hasattr(a, "get_text")) if t.get_text()]
 
 
-def test_write_results_keeps_hand_written_notes(tmp_path):
-    out = tmp_path / "tracking.md"
-    write_results(out, "table v1")
-    out.write_text(out.read_text(encoding="utf-8") + "my analysis\n", encoding="utf-8")
-    write_results(out, "table v2")
-    text = out.read_text(encoding="utf-8")
-    assert "table v2" in text and "table v1" not in text and "my analysis" in text
-    assert text.index(START) < text.index("table v2") < text.index(END)
+def test_a_well_seen_player_gets_a_plain_distance():
+    assert player_lines({"distance_m": 30.783, "detected_frac": 0.984}) == ["30.8 m covered", "Seen in 98% of frames"]
+
+
+def test_a_partly_seen_player_is_told_the_distance_is_probably_too_low():
+    lines = player_lines({"distance_m": 24.903, "detected_frac": 0.859})
+    assert lines == ["24.9 m covered, probably too low", "Seen in 86% of frames"]
+
+
+def test_a_player_never_seen_has_no_distance():
+    assert player_lines({"distance_m": 0.0, "detected_frac": 0.0}) == ["Not seen in this clip"]
+
+
+def test_shot_summary_counts_found_shots_and_never_invents_a_type():
+    assert shot_summary({"net": 4, "push_rush": 1, "serve": 1}) == "4 net, 1 push/rush, 1 serve"
+    assert shot_summary({"unknown": 6}) == "6 of unknown type"
+    assert shot_summary({}) == "none"
+
+
+def test_close_labels_go_to_different_levels():
+    starts, widths = [0.0, 0.5, 1.0, 5.0], [2.0, 2.0, 2.0, 2.0]
+    levels = stagger(starts, widths)
+    assert levels == [0, 1, 2, 0]
+    for i in range(4):
+        for j in range(i):
+            overlap = starts[i] < starts[j] + widths[j] and starts[j] < starts[i] + widths[i]
+            assert not (overlap and levels[i] == levels[j])
+
+
+def test_report_says_found_shots_and_what_is_usually_missed():
+    f = rally()
+    s = shots_of(f, [(10, "near"), (40, "far"), (70, "near")], ["serve", "net", "smash"])
+    fig = build_figure(f, s, rally_stats(f, s, FPS))
+    said = " ".join(texts(fig))
+    assert "5.0 s" in said and "3 shots found" in said
+    assert "Near player" in said and "Far player" in said
+    assert "58%" in said  # the share of shots the pipeline finds on the test matches
+    assert {"serve", "net", "smash"} <= set(texts(fig))
+
+
+def test_maps_match_the_video():
+    f = rally()
+    fig = build_figure(f, empty_shots_table(), rally_stats(f, empty_shots_table(), FPS))
+    near, far = fig.axes[:2]
+    assert near.get_ylim()[0] > near.get_ylim()[1]  # y grows downwards, towards the camera
+    assert near.get_ylim()[0] >= 13.4 + 2.0 and far.get_ylim()[1] <= -2.0  # room for a player behind the back line
+
+
+@pytest.mark.parametrize("near,far,types", [(True, False, ["serve"]), (False, False, []), (True, True, ["unknown"] * 8)])
+def test_report_is_drawn_whatever_is_missing(tmp_path, near, far, types):
+    f = rally(near=near, far=far)
+    s = shots_of(f, [(10 + 4 * i, "near") for i in range(len(types))], types) if types else empty_shots_table()
+    open_before = len(plt.get_fignums())
+    out = draw_report(f, s, rally_stats(f, s, FPS), tmp_path / "deep" / "report.png")
+    assert iio.imread(out).shape[0] > 500
+    assert len(plt.get_fignums()) == open_before  # the app draws from worker threads: no shared figure state
+
+
+def test_no_shots_is_said_on_the_timeline():
+    f = rally()
+    said = texts(build_figure(f, empty_shots_table(), rally_stats(f, empty_shots_table(), FPS)))
+    assert "No shots found" in said
+
+
+def test_an_empty_clip_still_gives_a_report(tmp_path):
+    f = build_frames(0)
+    out = draw_report(f, empty_shots_table(), rally_stats(f, empty_shots_table(), FPS), tmp_path / "report.png")
+    assert out.exists()
