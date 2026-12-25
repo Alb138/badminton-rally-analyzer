@@ -5,7 +5,7 @@ import pytest
 
 from badminton_analyzer import pipeline
 from badminton_analyzer.court import calibrate, save_calibration
-from badminton_analyzer.pipeline import load_pipeline_config, run_pipeline
+from badminton_analyzer.pipeline import analyze_rally, load_pipeline_config, run_pipeline, write_outputs
 from badminton_analyzer.schema import validate_frames, validate_shots
 from badminton_analyzer.shots import UnknownShotClassifier
 from badminton_analyzer.video_io import read_video_meta
@@ -26,6 +26,19 @@ def test_pipeline_writes_all_outputs(tmp_path):
     assert stats["n_frames"] == 60 and stats["n_shots"] >= 1
     assert read_video_meta(out.video_path).n_frames == 60
     assert out.report_path.name == "report.png" and out.report_path.read_bytes().startswith(b"\x89PNG")
+
+
+def test_the_gpu_part_writes_nothing_and_the_rest_needs_no_models(tmp_path):
+    # The hosted app pays for GPU time, so drawing must not need the models.
+    whole = run(tmp_path, FakeTracker())
+    video, cfg = tmp_path / "my clips" / "rally 1.mp4", load_pipeline_config(CONFIG)
+    before = sorted(tmp_path.rglob("*"))
+    frames, shots = analyze_rally(video, calibrate(CLICKS_160), FakeTracker(), FakePose(), UnknownShotClassifier(), cfg)
+    assert sorted(tmp_path.rglob("*")) == before
+    split = write_outputs(video, frames, shots, tmp_path / "split", cfg)
+    assert split.stats_path.read_text() == whole.stats_path.read_text()
+    pd.testing.assert_frame_equal(pd.read_parquet(split.shots_path), pd.read_parquet(whole.shots_path))
+    assert split.video_path.exists() and split.report_path.exists()
 
 
 def test_a_report_failure_does_not_lose_the_video(tmp_path, monkeypatch):

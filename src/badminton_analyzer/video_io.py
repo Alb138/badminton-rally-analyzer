@@ -51,6 +51,18 @@ def iter_frames(path: Path) -> Iterator[np.ndarray]:
         cap.release()
 
 
+def count_frames(path: Path, stop_at: int) -> int:
+    """Frames that can really be read, counting no further than ``stop_at``. Containers can misstate their length."""
+    cap = _open(path)
+    n = 0
+    try:
+        while n < stop_at and cap.grab():
+            n += 1
+    finally:
+        cap.release()
+    return n
+
+
 def read_frames(path: Path, wanted) -> dict[int, np.ndarray]:
     """Only the wanted frames, by index, in one forward pass; indices past the end are left out."""
     wanted = {int(i) for i in wanted if i >= 0}

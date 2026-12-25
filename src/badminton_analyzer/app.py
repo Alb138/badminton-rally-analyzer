@@ -1,10 +1,16 @@
-"""Local Gradio app: upload a rally clip, click the 4 court corners, get the annotated video and a rally report.
+"""Gradio app: upload a rally clip, click the 4 court corners, get the annotated video and a rally report.
 
-Run: uv run python -m badminton_analyzer.app
+Run it locally: uv run python -m badminton_analyzer.app
+The public page (space/app.py) is this same app, with finished examples and limits on uploads.
 """
 import functools
 import json
-from datetime import datetime
+import shutil
+import tempfile
+import threading
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import cv2
@@ -12,11 +18,73 @@ import gradio as gr
 import numpy as np
 
 from badminton_analyzer.court import calibrate
-from badminton_analyzer.pipeline import build_default_components, load_pipeline_config, run_pipeline
-from badminton_analyzer.video_io import iter_frames, read_video_meta
+from badminton_analyzer.pipeline import (
+    analyze_rally, build_default_components, load_pipeline_config, write_outputs,
+)
+from badminton_analyzer.video_io import count_frames, iter_frames, read_video_meta
 
 DEFAULT_CONFIG = "configs/pipeline.yaml"
+DEFAULT_OUTPUT = Path("outputs/app")
 MARKER_COLOR = (255, 40, 40)  # RGB
+
+
+@dataclass(frozen=True)
+class Limits:
+    """What the public page accepts, to keep one visitor from using up the shared GPU time."""
+
+    max_frames: int = 600
+    max_height: int = 1080
+
+
+@dataclass(frozen=True)
+class Example:
+    title: str
+    video: str
+    report: str
+    stats: dict
+
+
+def load_examples(folder: Path) -> list[Example]:
+    """Finished rallies listed in folder/examples.json, each in its own subfolder."""
+    listed = json.loads((Path(folder) / "examples.json").read_text(encoding="utf-8"))
+    return [Example(e["title"], str(Path(folder) / e["id"] / "annotated.mp4"), str(Path(folder) / e["id"] / "report.png"),
+                    json.loads((Path(folder) / e["id"] / "stats.json").read_text(encoding="utf-8"))) for e in listed]
+
+
+def check_clip(video_path: str, limits: Limits) -> str | None:
+    """Why this clip can't be analyzed, in words for the visitor, or None when it can."""
+    try:
+        meta = read_video_meta(Path(video_path))
+        n = meta.n_frames if meta.n_frames > limits.max_frames else count_frames(Path(video_path), limits.max_frames + 1)
+    except (OSError, ValueError):
+        n = 0
+    if n == 0:
+        return "That file can't be read as a video. Try an MP4."
+    if n > limits.max_frames:
+        return (f"This clip is too long: the limit is {limits.max_frames} frames, about {limits.max_frames / 30:.0f} "
+                "seconds at 30 frames a second. Trim it to one rally and upload it again.")
+    if min(meta.width, meta.height) > limits.max_height:
+        return (f"This clip is too large ({meta.width}×{meta.height}): the limit is {limits.max_height}p. "
+                "Save it at a lower resolution and upload it again.")
+    return None
+
+
+def clear_old(folder: Path, max_age_s: float) -> None:
+    """Delete result folders older than max_age_s."""
+    cutoff = time.time() - max_age_s
+    for path in Path(folder).glob("*/"):
+        if path.stat().st_mtime < cutoff:
+            shutil.rmtree(path, ignore_errors=True)
+
+
+def clean_regularly(folder: Path, max_age_s: float, every_s: float = 600) -> None:
+    """Keep clearing old results in the background, so they go even when nobody visits."""
+    def loop():
+        while True:
+            clear_old(folder, max_age_s)
+            time.sleep(every_s)
+
+    threading.Thread(target=loop, daemon=True).start()
 
 
 def add_corner(points: list[tuple[int, int]], xy: tuple[int, int]) -> list[tuple[int, int]]:
@@ -53,72 +121,119 @@ def get_components(config_path: str):
     return build_default_components(load_pipeline_config(Path(config_path)))
 
 
-def analyze(
-    video_path: str, points, config_path: str, output_root: Path = Path("outputs/app")
-) -> tuple[str | None, str | None, dict | None, str]:
+def detect(video_path: str, points, config_path: str):
+    """The model part of the pipeline: (frames, shots). The public page runs only this on the GPU."""
+    return analyze_rally(Path(video_path), calibrate(points), *get_components(config_path),
+                         load_pipeline_config(Path(config_path)))
+
+
+def analyze(video_path: str, points, config_path: str, output_root: Path = DEFAULT_OUTPUT, detect_fn: Callable = detect,
+            limits: Limits | None = None) -> tuple[str | None, str | None, dict | None, str]:
     if not video_path:
         return None, None, None, "Upload a rally clip first."
     if len(points) < 4:
         return None, None, None, f"Click all 4 court corners first ({len(points)}/4)."
+    if limits and (problem := check_clip(video_path, limits)):
+        return None, None, None, problem
     try:
-        cfg = load_pipeline_config(Path(config_path))
-        tracker, pose, classifier = get_components(str(config_path))
-        out_dir = Path(output_root) / f"{datetime.now():%Y%m%d-%H%M%S}-{Path(video_path).stem}"
-        outputs = run_pipeline(Path(video_path), calibrate(points), out_dir, tracker, pose, classifier, cfg)
+        frames, shots = detect_fn(video_path, points, str(config_path))
+        Path(output_root).mkdir(parents=True, exist_ok=True)
+        # A unique folder: two visitors can upload the same file name in the same second.
+        out_dir = Path(tempfile.mkdtemp(prefix=f"{time.strftime('%Y%m%d-%H%M%S')}-{Path(video_path).stem}-", dir=output_root))
+        outputs = write_outputs(Path(video_path), frames, shots, out_dir, load_pipeline_config(Path(config_path)))
         stats = json.loads(outputs.stats_path.read_text(encoding="utf-8"))
+    except gr.Error:  # already written for the visitor, such as used-up GPU time
+        raise
     except Exception as exc:  # shown to the user instead of crashing the app
         return None, None, None, f"Error: {exc}"
     done = f"Done: {stats['n_shots']} shots found in {stats['duration_s']} s of video."
     return str(outputs.video_path), str(outputs.report_path), stats, done
 
 
-def build_app(config_path: str = DEFAULT_CONFIG) -> gr.Blocks:
-    with gr.Blocks(title="Badminton Rally Analyzer") as demo:
-        gr.Markdown("# Badminton Rally Analyzer\nUpload a singles rally clip, click the 4 outer court corners, then Analyze.")
-        points = gr.State([])
-        base_frame = gr.State(None)
-        with gr.Row():
-            video_in = gr.Video(label="Rally clip", sources=["upload"])
-            with gr.Column():
-                frame_img = gr.Image(label="Click the 4 outer court corners", type="numpy", interactive=False)
-                frame_slider = gr.Slider(0, 1, value=0, step=1,
-                                         label="Calibration frame (pick one showing the main court view)")
-        with gr.Row():
-            reset_btn = gr.Button("Reset corners")
-            analyze_btn = gr.Button("Analyze", variant="primary")
-        status = gr.Markdown()
-        with gr.Row():
-            video_out = gr.Video(label="Annotated rally")
-            report_out = gr.Image(label="Rally report", show_label=False, type="filepath", interactive=False)
-        with gr.Accordion("Raw numbers", open=False):
-            stats_out = gr.JSON(label="Rally stats")
+def _results(kind: str, example: Example | None = None):
+    """The annotated video, the report and the raw numbers, side by side; empty or showing an example."""
+    with gr.Row():
+        video = gr.Video(label=f"{kind} rally", value=example and example.video, interactive=False)
+        report = gr.Image(label=f"{kind} report", value=example and example.report, show_label=False, type="filepath",
+                          interactive=False)
+    with gr.Accordion("Raw numbers", open=False):
+        stats = gr.JSON(label=f"{kind} stats", value=example and example.stats)
+    return [video, report, stats]
 
-        def on_upload(video_path):
-            if not video_path:
-                return None, None, [], "", gr.Slider(maximum=1, value=0)
+
+def _example_tab(examples: Sequence[Example]) -> None:
+    by_title = {e.title: e for e in examples}
+    pick = gr.Radio(list(by_title), value=examples[0].title, label="Example")
+    results = _results("Example", examples[0])
+    pick.input(lambda title: (by_title[title].video, by_title[title].report, by_title[title].stats), inputs=pick,
+               outputs=results)
+
+
+def _upload_tab(run: Callable, note: str) -> None:
+    gr.Markdown("Upload a singles rally clip, click the 4 outer court corners, then Analyze." + (f" {note}" if note else ""))
+    points = gr.State([])
+    base_frame = gr.State(None)
+    with gr.Row():
+        video_in = gr.Video(label="Rally clip", sources=["upload"])
+        with gr.Column():
+            frame_img = gr.Image(label="Click the 4 outer court corners", type="numpy", interactive=False)
+            frame_slider = gr.Slider(0, 1, value=0, step=1, label="Calibration frame (pick one showing the main court view)")
+    with gr.Row():
+        reset_btn = gr.Button("Reset corners")
+        analyze_btn = gr.Button("Analyze", variant="primary")
+    status = gr.Markdown()
+    results = _results("Annotated")
+
+    def on_upload(video_path):
+        nothing = (None, None, None)  # the last clip's results would look like this one's
+        if not video_path:
+            return None, None, [], "", gr.Slider(maximum=1, value=0), *nothing
+        try:
             frame = frame_at(video_path, 0)
-            last = max(read_video_meta(Path(video_path)).n_frames - 1, 1)
-            return frame, frame, [], "Click the 4 outer court corners (0/4).", gr.Slider(maximum=last, value=0)
+        except (OSError, ValueError):
+            return None, None, [], "That file can't be read as a video. Try an MP4.", gr.Slider(maximum=1, value=0), *nothing
+        last = max(read_video_meta(Path(video_path)).n_frames - 1, 1)
+        return frame, frame, [], "Click the 4 outer court corners (0/4).", gr.Slider(maximum=last, value=0), *nothing
 
-        def on_frame(video_path, index):
-            if not video_path:
-                return None, None, [], "Upload a rally clip first."
-            frame = frame_at(video_path, int(index))
-            return frame, frame, [], f"Frame {int(index)}: click the 4 outer court corners (0/4)."
+    def on_frame(video_path, index):
+        if not video_path:
+            return None, None, [], "Upload a rally clip first."
+        frame = frame_at(video_path, int(index))
+        return frame, frame, [], f"Frame {int(index)}: click the 4 outer court corners (0/4)."
 
-        def on_click(base, pts, evt: gr.SelectData):
-            if base is None:
-                return None, pts, "Upload a rally clip first."
-            pts = add_corner(pts, tuple(evt.index))
-            return draw_corner_markers(base, pts), pts, f"Corners: {len(pts)}/4"
+    def on_click(base, pts, evt: gr.SelectData):
+        if base is None:
+            return None, pts, "Upload a rally clip first."
+        pts = add_corner(pts, tuple(evt.index))
+        return draw_corner_markers(base, pts), pts, f"Corners: {len(pts)}/4"
 
-        video_in.change(on_upload, inputs=video_in, outputs=[frame_img, base_frame, points, status, frame_slider])
-        frame_slider.release(on_frame, inputs=[video_in, frame_slider], outputs=[frame_img, base_frame, points, status])
-        frame_img.select(on_click, inputs=[base_frame, points], outputs=[frame_img, points, status])
-        reset_btn.click(lambda base: (base, [], "Corners reset (0/4)."), inputs=base_frame,
-                        outputs=[frame_img, points, status])
-        analyze_btn.click(lambda v, pts: analyze(v, pts, config_path), inputs=[video_in, points],
-                          outputs=[video_out, report_out, stats_out, status])
+    video_in.change(on_upload, inputs=video_in, outputs=[frame_img, base_frame, points, status, frame_slider, *results])
+    frame_slider.release(on_frame, inputs=[video_in, frame_slider], outputs=[frame_img, base_frame, points, status])
+    frame_img.select(on_click, inputs=[base_frame, points], outputs=[frame_img, points, status])
+    reset_btn.click(lambda base: (base, [], "Corners reset (0/4)."), inputs=base_frame, outputs=[frame_img, points, status])
+    analyze_btn.click(run, inputs=[video_in, points], outputs=[*results, status])
+
+
+def build_app(config_path: str = DEFAULT_CONFIG, detect_fn: Callable = detect, limits: Limits | None = None,
+              examples: Sequence[Example] = (), intro: str = "", note: str = "", output_root: Path = DEFAULT_OUTPUT,
+              keep_s: int | None = None) -> gr.Blocks:
+    """The app. With examples, it opens on them and moves uploads to a second tab.
+
+    ``keep_s`` makes Gradio delete its copies of uploads and results after that many seconds; the results in
+    ``output_root`` are cleared by ``clean_regularly``.
+    """
+    def run(video_path, points):
+        return analyze(video_path, points, config_path, output_root, detect_fn, limits)
+
+    with gr.Blocks(title="Badminton Rally Analyzer", delete_cache=(600, keep_s) if keep_s else None) as demo:
+        gr.Markdown("# Badminton Rally Analyzer" + (f"\n{intro}" if intro else ""))
+        if examples:
+            with gr.Tab("See an example"):
+                _example_tab(examples)
+            with gr.Tab("Analyze your own clip"):
+                _upload_tab(run, note)
+        else:
+            _upload_tab(run, note)
     return demo
 
 

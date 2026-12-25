@@ -1,10 +1,18 @@
+import json
+import os
+import time
 from pathlib import Path
 
+import gradio as gr
 import numpy as np
+import pytest
 
 from badminton_analyzer import app
-from badminton_analyzer.app import add_corner, analyze, draw_corner_markers, frame_at
+from badminton_analyzer.app import (
+    Limits, add_corner, analyze, check_clip, clean_regularly, clear_old, draw_corner_markers, frame_at, load_examples,
+)
 from badminton_analyzer.shots import UnknownShotClassifier
+from badminton_analyzer.video_io import read_video_meta
 from tests.helpers import CLICKS_160, CONFIG, FakePose, FakeTracker, make_video
 
 
@@ -43,5 +51,108 @@ def test_analyze_runs_pipeline(monkeypatch, tmp_path):
 
 def test_the_apps_label_does_not_cover_the_reports_title():
     demo = app.build_app(str(CONFIG))
-    [report] = [b for b in demo.blocks.values() if getattr(b, "label", None) == "Rally report"]
+    [report] = [b for b in demo.blocks.values() if getattr(b, "label", None) == "Annotated report"]
     assert report.show_label is False
+
+
+def test_a_clip_within_the_limits_is_accepted(tmp_path):
+    assert check_clip(str(make_video(tmp_path / "ok.mp4", n_frames=30)), Limits(max_frames=30, max_height=90)) is None
+
+
+def test_a_clip_that_is_too_long_or_too_large_is_refused_with_the_reason(tmp_path):
+    long = check_clip(str(make_video(tmp_path / "long.mp4", n_frames=31)), Limits(max_frames=30, max_height=90))
+    assert "30 frames" in long and "Trim" in long
+    large = check_clip(str(make_video(tmp_path / "large.mp4", n_frames=5)), Limits(max_frames=30, max_height=80))
+    assert "160×90" in large and "80p" in large
+    tall = make_video(tmp_path / "tall.mp4", n_frames=5, size=(90, 160))  # a phone held upright
+    assert check_clip(str(tall), Limits(max_frames=30, max_height=90)) is None
+
+
+def test_the_length_limit_holds_when_the_container_does_not_state_it(tmp_path, monkeypatch):
+    video = make_video(tmp_path / "v.mp4", n_frames=40)
+    real = app.read_video_meta
+    monkeypatch.setattr(app, "read_video_meta", lambda p: app.replace(real(p), n_frames=0))
+    assert "Trim" in check_clip(str(video), Limits(max_frames=30, max_height=90))
+
+
+def test_a_file_that_is_not_a_video_is_refused(tmp_path):
+    (tmp_path / "notes.mp4").write_text("not a video")
+    assert "can't be read" in check_clip(str(tmp_path / "notes.mp4"), Limits())
+
+
+def test_a_refused_clip_never_reaches_the_models(tmp_path):
+    def detect(*args):
+        raise AssertionError("the models were used")
+
+    video = str(make_video(tmp_path / "v.mp4", n_frames=40))
+    out = analyze(video, CLICKS_160, str(CONFIG), tmp_path, detect, Limits(max_frames=30))
+    assert out[:3] == (None, None, None) and "Trim" in out[3]
+
+
+def test_messages_meant_for_the_visitor_are_passed_on(tmp_path):
+    # Hugging Face reports used-up GPU time as a gr.Error, which Gradio shows properly.
+    def detect(*args):
+        raise gr.Error("GPU quota exceeded")
+
+    with pytest.raises(gr.Error, match="quota"):
+        analyze(str(make_video(tmp_path / "v.mp4")), CLICKS_160, str(CONFIG), tmp_path, detect)
+
+
+def test_two_visitors_at_the_same_moment_get_their_own_results(monkeypatch, tmp_path):
+    monkeypatch.setattr(app, "get_components", lambda cfg: (FakeTracker(), FakePose(), UnknownShotClassifier()))
+    video = str(make_video(tmp_path / "video.mp4", n_frames=60))
+    a, b = (analyze(video, CLICKS_160, str(CONFIG), tmp_path / "out") for _ in range(2))
+    assert a[0] != b[0] and Path(a[0]).exists() and Path(b[0]).exists()
+
+
+def test_clear_old_removes_only_old_results(tmp_path):
+    for name in ("old", "new"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "annotated.mp4").write_text("x")
+    long_ago = time.time() - 7200
+    os.utime(tmp_path / "old", (long_ago, long_ago))
+    clear_old(tmp_path, 3600)
+    assert [p.name for p in tmp_path.iterdir()] == ["new"]
+    clear_old(tmp_path / "missing", 3600)  # nothing analyzed yet
+
+
+def test_old_results_go_even_when_nobody_visits(tmp_path):
+    (tmp_path / "old").mkdir()
+    os.utime(tmp_path / "old", (time.time() - 7200,) * 2)
+    clean_regularly(tmp_path, max_age_s=3600, every_s=0.05)
+    deadline = time.time() + 5
+    while (tmp_path / "old").exists() and time.time() < deadline:
+        time.sleep(0.05)
+    assert not (tmp_path / "old").exists()
+
+
+def make_examples(folder):
+    for n_frames, name in ((5, "one"), (9, "two")):
+        make_video(folder / name / "annotated.mp4", n_frames=n_frames)
+        (folder / name / "report.png").write_bytes(b"png")
+        (folder / name / "stats.json").write_text(json.dumps({"n_shots": len(name), "who": name}))
+    (folder / "examples.json").write_text(json.dumps([{"id": "two", "title": "Second"}, {"id": "one", "title": "First"}]))
+    return load_examples(folder)
+
+
+def test_examples_keep_the_order_and_titles_of_their_list(tmp_path):
+    examples = make_examples(tmp_path)
+    assert [e.title for e in examples] == ["Second", "First"]
+    assert examples[1].stats["who"] == "one" and Path(examples[1].video).exists()
+
+
+def labels(demo):
+    return {getattr(b, "label", None): b for b in demo.blocks.values()}
+
+
+def test_the_page_opens_on_the_first_example(tmp_path):
+    demo = app.build_app(str(CONFIG), examples=make_examples(tmp_path))
+    found = labels(demo)
+    assert "See an example" in found and "Analyze your own clip" in found
+    assert found["Example"].value == "Second"
+    assert read_video_meta(Path(found["Example rally"].value["path"])).n_frames == 9  # Gradio serves its own copy
+    assert found["Example stats"].value["who"] == "two"
+
+
+def test_without_examples_there_are_no_tabs():
+    assert "See an example" not in labels(app.build_app(str(CONFIG)))

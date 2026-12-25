@@ -82,24 +82,22 @@ def build_frames_table(video_path: Path, calibration: CourtCalibration, tracker:
     return frames
 
 
-def run_pipeline(
-    video_path: Path,
-    calibration: CourtCalibration,
-    out_dir: Path,
-    tracker: ShuttleTracker,
-    pose: PoseEstimator,
-    shot_classifier: ShotClassifier,
-    cfg: PipelineConfig,
-) -> PipelineOutputs:
-    video_path, out_dir = Path(video_path), Path(out_dir)
+def analyze_rally(video_path: Path, calibration: CourtCalibration, tracker: ShuttleTracker, pose: PoseEstimator,
+                  shot_classifier: ShotClassifier, cfg: PipelineConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The part that runs the models: the frames and shots tables. Writes nothing."""
+    video_path = Path(video_path)
     meta = read_video_meta(video_path)
-    fps = meta.fps or 30.0
-
     frames = build_frames_table(video_path, calibration, tracker, pose, cfg)
-    hits = detect_hits(frames, fps, meta.height, cfg.hits)
+    hits = detect_hits(frames, meta.fps or 30.0, meta.height, cfg.hits)
     shots = build_shots_table(frames, hits, shot_classifier.classify(video_path, frames, hits))
     validate_shots(shots)
+    return frames, shots
 
+
+def write_outputs(video_path: Path, frames: pd.DataFrame, shots: pd.DataFrame, out_dir: Path,
+                  cfg: PipelineConfig) -> PipelineOutputs:
+    """Everything saved for a rally, from its two tables. Needs no models and no GPU."""
+    out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     outputs = PipelineOutputs(
         frames_path=out_dir / "frames.parquet",
@@ -110,11 +108,24 @@ def run_pipeline(
     )
     frames.to_parquet(outputs.frames_path, index=False)
     shots.to_parquet(outputs.shots_path, index=False)
-    stats = rally_stats(frames, shots, fps)
+    stats = rally_stats(frames, shots, read_video_meta(video_path).fps or 30.0)
     outputs.stats_path.write_text(json.dumps(stats, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     render_video(video_path, frames, shots, outputs.video_path, cfg.render)
     draw_report(frames, shots, stats, outputs.report_path)
     return outputs
+
+
+def run_pipeline(
+    video_path: Path,
+    calibration: CourtCalibration,
+    out_dir: Path,
+    tracker: ShuttleTracker,
+    pose: PoseEstimator,
+    shot_classifier: ShotClassifier,
+    cfg: PipelineConfig,
+) -> PipelineOutputs:
+    frames, shots = analyze_rally(video_path, calibration, tracker, pose, shot_classifier, cfg)
+    return write_outputs(video_path, frames, shots, out_dir, cfg)
 
 
 def main(argv: list[str] | None = None) -> int:
