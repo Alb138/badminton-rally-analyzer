@@ -23,6 +23,7 @@ dependencies = [
     "ultralytics>=8.3",
     "gradio>=5",
     "yt-dlp",
+    "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]
