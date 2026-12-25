@@ -65,10 +65,10 @@ A shot the pipeline misses gets no label, and a hit given to the wrong player ge
 
 ## What the labels show: how professional singles is won
 
-ShuttleSet's hand labels of 44 professional matches (36,484 strokes in 3,683 rallies) answer a few questions on their own, with 95% intervals from resampling whole matches:
-- **Matches are won by missing less.** In men's singles, 87.5% [64.6, 115.8] of the match winner's point margin comes from the loser making more errors. In 14 of 33 matches the loser hit more outright winners than the winner did.
-- **Most rallies end in a mistake.** About a third end in a winner; the rest go out, into the net or short of it. Only smashes and push/rush shots win more rallies outright than they lose by the hitter's error.
-- **Serving gives no edge:** the server wins 49.9% [48.1, 51.8] of men's rallies. Since the server is whoever won the previous rally, winning one rally doesn't make winning the next more likely.
+ShuttleSet's hand labels of 44 professional matches (36,483 strokes in 3,683 rallies) answer a few questions on their own, with 95% intervals from resampling whole matches:
+- **Most rallies end in an error.** About a third end in a winner; nearly all the others go out, into the net or short of it. In men's singles, only smashes and push/rush shots win more rallies outright than they lose by the hitter's error.
+- **Most of the match winner's margin comes from the loser's errors:** 87.5% [64.6, 115.8] in men's singles. That isn't clearly more than the 65% of rallies that end in an error anyway, but in 14 of 33 matches the loser hit more outright winners than the winner did. The labels don't separate forced from unforced errors.
+- **Serving gives no clear edge:** the server wins 49.9% [48.1, 51.8] of men's rallies. The server is nearly always whoever won the previous rally, so there is no sign that winning one rally makes winning the next more likely.
 
 Questions, charts, data checks and limits: [`docs/results/shuttleset_analysis.md`](docs/results/shuttleset_analysis.md).
 
