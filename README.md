@@ -111,9 +111,13 @@ Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). PyTorch is installed wit
 uv sync --extra dev --extra tracknetv3
 ```
 
-**Shuttle tracker weights:** the pipeline expects `models/tracknet_best.pt` (about 45 MB, not committed). Train it with [`docs/training.md`](docs/training.md). Or switch `configs/pipeline.yaml` back to the pretrained TrackNetV3 section, which is commented there.
+**Trained weights** (171 MB, from [Hugging Face](https://huggingface.co/Alb138/badminton-rally-analyzer)):
 
-**Shot model weights:** the pipeline expects `models/shot_video_best.pt` (about 125 MB, not committed). Train it with [`docs/training.md`](docs/training.md), or set `shots: {kind: unknown}` in `configs/pipeline.yaml` to label every shot `unknown`.
+```bash
+uv run hf download Alb138/badminton-rally-analyzer tracknet_best.pt shot_video_best.pt --local-dir models
+```
+
+To train them yourself instead, see [`docs/training.md`](docs/training.md). To run without the shot model, set `shots: {kind: unknown}` in `configs/pipeline.yaml`, which labels every shot `unknown`.
 
 **TrackNetV3** (pretrained reference tracker, optional):
 
