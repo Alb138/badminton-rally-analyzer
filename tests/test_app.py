@@ -1,6 +1,7 @@
 import json
 import os
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import gradio as gr
@@ -71,7 +72,7 @@ def test_a_clip_that_is_too_long_or_too_large_is_refused_with_the_reason(tmp_pat
 def test_the_length_limit_holds_when_the_container_does_not_state_it(tmp_path, monkeypatch):
     video = make_video(tmp_path / "v.mp4", n_frames=40)
     real = app.read_video_meta
-    monkeypatch.setattr(app, "read_video_meta", lambda p: app.replace(real(p), n_frames=0))
+    monkeypatch.setattr(app, "read_video_meta", lambda p: replace(real(p), n_frames=0))
     assert "Trim" in check_clip(str(video), Limits(max_frames=30, max_height=90))
 
 
