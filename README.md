@@ -1,10 +1,14 @@
 # Badminton Rally Analyzer
 
+![A rally with the shuttle, both players and the shots marked](docs/demo.gif)
+
+**[Try it in your browser](https://huggingface.co/spaces/Alb138/badminton-rally-analyzer)** · [Read the short write-up](docs/writeup.md) · [Get the trained models](https://huggingface.co/Alb138/badminton-rally-analyzer)
+
 Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus a one-page report on how each player moved and which shots were found. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and a pose-based model against a video-based model for recognizing shots.
 
-**Status:** Phase 4 (analytics) done; next is Phase 5, publishing the app.
+How it works:
 - The pipeline tracks the shuttle with this project's own TrackNet-style model, which won the tracking comparison below.
-- Players come from YOLOv8-pose.
+- Players come from YOLOv8-pose, run on full-size frames.
 - Each hit gets one of 8 shot types from a video model, which won the shot recognition comparison below.
 
 Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-11-15-badminton-analyzer-design.md).
@@ -151,7 +155,7 @@ uv run badminton-analyze rally.mp4 --calib cal.json --out outputs/rally
 
 Outputs: `annotated.mp4`, `report.png`, `stats.json`, `frames.parquet`, `shots.parquet`.
 
-Or use the local app (upload, pick a calibration frame, click the corners, Analyze):
+Or use the local app (upload, pick a calibration frame, click the corners, Analyze). It has none of the public page's limits:
 
 ```bash
 uv run python -m badminton_analyzer.app
@@ -163,6 +167,14 @@ To regenerate the ShuttleSet analysis page and its charts (needs only the labels
 
 ```bash
 uv run python scripts/shuttleset_analysis.py
+```
+
+To rebuild the public page's examples and the GIF above, and to publish the page and the weights under your own account:
+
+```bash
+uv run python scripts/make_examples.py
+uv run python scripts/publish.py space --user YOUR_NAME     # after `uv run hf auth login`
+uv run python scripts/publish.py weights --user YOUR_NAME
 ```
 
 ## Tests

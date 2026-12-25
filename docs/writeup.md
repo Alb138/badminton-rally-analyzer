@@ -1,0 +1,48 @@
+# What a computer can and can't see in a badminton rally
+
+This project takes a video of one singles rally and returns the shuttle's path, where each player moved, and which shots were played. This page is the short version of what was built and what was learned. Every number links to the page it comes from.
+
+![A rally with the shuttle, both players and the shots marked](demo.gif)
+
+**Try it:** [live demo](https://huggingface.co/spaces/Alb138/badminton-rally-analyzer) · **Code:** [GitHub](https://github.com/Alb138/badminton-rally-analyzer)
+
+## The problem
+
+A shuttle in a broadcast video is a few pixels wide, often blurred, and sometimes hidden behind a player. One of the two players is much further from the camera than the other. And many shots differ in where the shuttle goes, not in how the player swings.
+
+So the work was split into parts that can each be measured alone: find the shuttle, find the players, find the moments of contact, name the shot.
+
+## What was built
+
+**A shuttle tracker, trained from scratch.** Two approaches were compared on matches neither had seen: a detector that looks at one frame at a time, and a network that looks at three frames together. Three frames won clearly, with an F1 of 0.937 against 0.785 on broadcast matches. That is level with a published pretrained tracker (0.932), and about 8 times faster. On amateur footage from a new hall, the single-frame detector collapsed to 0.113 while the three-frame model kept 0.917. ([tracking](results/tracking.md))
+
+**A shot classifier.** Again two approaches: one sees only the hitter's skeleton, the other sees video crops of the hitter. Across 8 shot types on 6 held-out matches, video was right 78.7% of the time and the skeleton 68.5%. The skeleton model can't see the racket or the shuttle, and it shows. ([shots](results/shots.md))
+
+**A rule that finds hits:** a sharp turn in the shuttle's path next to a player. ([hits](results/hits.md))
+
+**A one-page report** for each rally, and an app around it all.
+
+Separately, hand labels from 44 professional matches were used to ask how points are won. About a third of rallies end in a winner; nearly all the others end in an error. Serving gives no clear edge. ([analysis](results/shuttleset_analysis.md))
+
+## What went wrong, and what it taught
+
+**The weakest link wasn't a model.** The two trained models score well on their own, but the simple rule between them finds only 58% of hits. A shot whose hit isn't found never reaches the classifier. Measuring the whole chain, not just the parts, is what showed this.
+
+**A default setting hid the far player.** While choosing examples for the demo, one far player was in plain view but found in only 43% of frames. The player detector was shrinking every frame to 640 pixels. At full size, the share of labelled hits where the far player was found went from 83.4% to 99.1%. The new size was chosen on validation matches and only then measured on the test matches. ([positions](results/positions.md))
+
+**Some errors are disagreements.** Far players are placed 0.75 m further back than their hand labels. Part of that is real error, but the labels usually mark one foot, while this project uses the midpoint between the ankles.
+
+**A loader bug cost accuracy quietly.** During training, every pass over the data reused the first pass's random settings, so the models saw less variety than intended. Nothing crashed. Once it was found and fixed, both shot models were retrained, and both improved. ([notes](results/shots.md))
+
+## How the numbers were kept honest
+
+- Matches were split into training, validation and test before any training. No match appears in two groups.
+- Choices were made on validation matches. Test matches were for the final score.
+- The demo's example rallies were chosen by a length rule set in advance, not by how good they look.
+- Differences in the match analysis come with 95% intervals from resampling whole matches. If an interval includes zero, the page says "no clear difference".
+
+## What's next
+
+1. **A learned hit detector** to replace the rule. It's the clearest way to improve the whole chain.
+2. **A better far-player position**, using the foot nearest the floor instead of the ankles' midpoint.
+3. **Finding the court corners automatically**, so nobody has to click them.
