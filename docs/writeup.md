@@ -28,7 +28,7 @@ Separately, hand labels from 44 professional matches were used to ask how points
 
 **The weakest link wasn't a model.** The two trained models score well on their own, but the simple rule between them finds only 58% of hits. A shot whose hit isn't found never reaches the classifier. Measuring the whole chain, not just the parts, is what showed this.
 
-**A default setting hid the far player.** While choosing examples for the demo, one far player was in plain view but found in only 43% of frames. The player detector was shrinking every frame to 640 pixels. At full size, the share of labelled hits where the far player was found went from 83.4% to 99.1%. The new size was chosen on validation matches and only then measured on the test matches. ([positions](results/positions.md))
+**A default setting hid the far player.** While choosing examples for the demo, one far player was in plain view but found in only 43% of frames. The player detector was shrinking every frame to 640 pixels. At full size, the share of labelled hits where the far player was found went from 83.4% to 99.1%. I noticed the problem on a test clip and first tried larger sizes on a few test frames. The size itself was then chosen on 41 validation rallies, and the full test matches were measured again. ([positions](results/positions.md))
 
 **Some errors are disagreements.** Far players are placed 0.75 m further back than their hand labels. Part of that is real error, but the labels usually mark one foot, while this project uses the midpoint between the ankles.
 
@@ -37,7 +37,7 @@ Separately, hand labels from 44 professional matches were used to ask how points
 ## How the numbers were kept honest
 
 - Matches were split into training, validation and test before any training. No match appears in two groups.
-- Choices were made on validation matches. Test matches were for the final score.
+- Choices were made on validation matches, and test matches were for the final score. The one exception is the frame size above, which was first tried on a few test frames.
 - The demo's example rallies were chosen by a length rule set in advance, not by how good they look.
 - Differences in the match analysis come with 95% intervals from resampling whole matches. If an interval includes zero, the page says "no clear difference".
 

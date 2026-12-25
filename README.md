@@ -8,7 +8,7 @@ Upload a singles rally clip and get back an annotated video showing the shuttle'
 
 How it works:
 - The pipeline tracks the shuttle with this project's own TrackNet-style model, which won the tracking comparison below.
-- Players come from YOLOv8-pose, run on full-size frames.
+- Players come from YOLOv8-pose, run on frames 1280 pixels wide.
 - Each hit gets one of 8 shot types from a video model, which won the shot recognition comparison below.
 
 Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-11-15-badminton-analyzer-design.md).
@@ -26,7 +26,7 @@ Positions were checked against ShuttleSet's hand labels at 4,808 hits in 6 held-
 | Near | 100.0% | 0.49 m | 92.8% |
 | Far | 99.1% | 0.84 m | 67.3% |
 
-The far player is found as reliably as the near one but placed less exactly, typically 0.75 m further from the camera than the label. Part of that gap is a difference in definition: the labels usually mark one foot, the pipeline the midpoint between the ankles. Details: [`docs/results/positions.md`](docs/results/positions.md).
+The far player is found almost as reliably as the near one but placed less exactly, typically 0.75 m further from the camera than the label. Part of that gap is a difference in definition: the labels usually mark one foot, the pipeline the midpoint between the ankles. Details: [`docs/results/positions.md`](docs/results/positions.md).
 
 ## Shuttle tracking results
 
@@ -54,7 +54,7 @@ Full tables, per-match scores, error breakdown and caveats: [`docs/results/track
 
 ## Shot recognition results
 
-Both models classify a hit into 8 shot types (serve, net shot, smash, lob, clear, drive, drop, push/rush), using about 1.3 s of video around the hit. They were trained on ShuttleSet's labelled strokes, cut from the YouTube broadcasts of 40 professional matches (about 30,000 strokes). The models were picked on 6 validation matches and scored once on 6 held-out test matches (4,452 strokes).
+Both models classify a hit into 8 shot types (serve, net shot, smash, lob, clear, drive, drop, push/rush), using about 1.3 s of video around the hit. They use ShuttleSet's labelled strokes, cut from the YouTube broadcasts of 40 professional matches (about 30,000 strokes): 28 matches for training, 6 for picking the models and 6 held-out test matches for the final score (4,452 strokes).
 
 | Model | Test macro-F1 | Test accuracy | Time per hit |
 | --- | --- | --- | --- |
@@ -173,8 +173,8 @@ To rebuild the public page's examples and the GIF above, and to publish the page
 
 ```bash
 uv run python scripts/make_examples.py
-uv run python scripts/publish.py space --user YOUR_NAME     # after `uv run hf auth login`
-uv run python scripts/publish.py weights --user YOUR_NAME
+uv run python scripts/publish.py weights --user YOUR_NAME   # after `uv run hf auth login`
+uv run python scripts/publish.py space --user YOUR_NAME     # downloads the weights when it starts, so publish them first
 ```
 
 ## Tests
@@ -194,4 +194,4 @@ uv run pytest
 
 ## License
 
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), matching the AGPL-3.0 licence of Ultralytics YOLOv8, which it depends on. The datasets keep their own terms and are not redistributed here.
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), matching the AGPL-3.0 licence of Ultralytics YOLOv8, which it depends on. The datasets keep their own terms and are not redistributed here, apart from three short example rallies from the NYCU test matches, shown with credit in the demo GIF and on the public page.
