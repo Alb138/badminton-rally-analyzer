@@ -161,7 +161,9 @@ def _results(kind: str, example: Example | None = None):
     return [video, report, stats]
 
 
-def _example_tab(examples: Sequence[Example]) -> None:
+def _example_tab(examples: Sequence[Example], note: str) -> None:
+    if note:
+        gr.Markdown(note)
     by_title = {e.title: e for e in examples}
     pick = gr.Radio(list(by_title), value=examples[0].title, label="Example")
     results = _results("Example", examples[0])
@@ -215,8 +217,8 @@ def _upload_tab(run: Callable, note: str) -> None:
 
 
 def build_app(config_path: str = DEFAULT_CONFIG, detect_fn: Callable = detect, limits: Limits | None = None,
-              examples: Sequence[Example] = (), intro: str = "", note: str = "", output_root: Path = DEFAULT_OUTPUT,
-              keep_s: int | None = None) -> gr.Blocks:
+              examples: Sequence[Example] = (), intro: str = "", example_note: str = "", note: str = "",
+              output_root: Path = DEFAULT_OUTPUT, keep_s: int | None = None) -> gr.Blocks:
     """The app. With examples, it opens on them and moves uploads to a second tab.
 
     ``keep_s`` makes Gradio delete its copies of uploads and results after that many seconds; the results in
@@ -229,7 +231,7 @@ def build_app(config_path: str = DEFAULT_CONFIG, detect_fn: Callable = detect, l
         gr.Markdown("# Badminton Rally Analyzer" + (f"\n{intro}" if intro else ""))
         if examples:
             with gr.Tab("See an example"):
-                _example_tab(examples)
+                _example_tab(examples, example_note)
             with gr.Tab("Analyze your own clip"):
                 _upload_tab(run, note)
         else:
