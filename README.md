@@ -2,7 +2,7 @@
 
 Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus rally stats like rally length, shot counts and distance covered. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and a pose-based model against a video-based model for recognizing shots.
 
-**Status:** Phase 3 done.
+**Status:** Phase 3 done; Phase 4 (analytics) in progress.
 - The pipeline tracks the shuttle with this project's own TrackNet-style model, which won the tracking comparison below.
 - Players come from YOLOv8-pose.
 - Each hit gets one of 8 shot types from a video model, which won the shot recognition comparison below.
@@ -62,6 +62,15 @@ When it reports a hit there almost always was one, but it misses about 4 in 10. 
 - **Serves and rally-ending shots:** recall 0.40 and 0.43. At the start the shuttle often isn't tracked yet, and at the end there is no turn to see.
 
 A shot the pipeline misses gets no label, and a hit given to the wrong player gets a label for that player's crop. A learned hit detector is the clear next step. Details: [`docs/results/hits.md`](docs/results/hits.md).
+
+## What the labels show: how professional singles is won
+
+ShuttleSet's hand labels of 44 professional matches (36,484 strokes in 3,683 rallies) answer a few questions on their own, with 95% intervals from resampling whole matches:
+- **Matches are won by missing less.** In men's singles, 87.5% [64.6, 115.8] of the match winner's point margin comes from the loser making more errors. In 14 of 33 matches the loser hit more outright winners than the winner did.
+- **Most rallies end in a mistake.** About a third end in a winner; the rest go out, into the net or short of it. Only smashes and push/rush shots win more rallies outright than they lose by the hitter's error.
+- **Serving gives no edge:** the server wins 49.9% [48.1, 51.8] of men's rallies. Since the server is whoever won the previous rally, winning one rally doesn't make winning the next more likely.
+
+Questions, charts, data checks and limits: [`docs/results/shuttleset_analysis.md`](docs/results/shuttleset_analysis.md).
 
 ## Pipeline
 
@@ -130,6 +139,12 @@ uv run python -m badminton_analyzer.app
 ```
 
 Input assumptions: one singles rally per clip, filmed from behind or above a baseline with all four outer court corners in view.
+
+To regenerate the ShuttleSet analysis page and its charts (needs only the labels in `data/raw/shuttleset/`, runs in seconds):
+
+```bash
+uv run python scripts/shuttleset_analysis.py
+```
 
 ## Tests
 
