@@ -36,7 +36,7 @@ def run(args) -> int:
         manifest = manifest.groupby("match_id").head(args.limit_rallies)
     strokes = load_shuttleset_strokes(args.annotations)
     homography = pd.read_csv(args.annotations / "homography.csv").set_index("video")
-    pose = YoloPoseEstimator(cfg.pose["weights"], conf=float(cfg.pose["conf"]))
+    pose = YoloPoseEstimator.from_config(cfg.pose)
     rows, info = evaluate_positions(manifest, args.clips_manifest.parent, strokes[strokes["match_id"].isin(wanted)],
                                     homography, pose, cfg, progress=lambda s: print(s, flush=True))
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -44,6 +44,7 @@ def run(args) -> int:
     args.out.with_name("positions_run.json").write_text(json.dumps({
         "split": args.split, "rallies": len(manifest), **info, "date": date.today().isoformat(),
         "commit": commit, "pose_weights": Path(cfg.pose["weights"]).name, "conf": cfg.pose["conf"],
+        "imgsz": cfg.pose.get("imgsz", 640),
         "side_margin_m": cfg.pose["side_margin_m"], "end_margin_m": cfg.pose["end_margin_m"]}, indent=2) + "\n",
         encoding="utf-8")
     print(f"{len(rows)} positions from {len(manifest)} rallies, {len(info['failed_clips'])} clips failed -> {args.out}")
@@ -102,7 +103,7 @@ def score(args) -> int:
         change = m["found_m"] / m["label_m"] - 1 if m["label_m"] else float("nan")
         lines.append(f"| {side} player | {m['pairs']:,} | {m['label_m']:,.0f} m | {m['found_m']:,.0f} m "
                      f"| {cell(change, '+.1%')} |")
-    lines += ["", f"_{len(info['failed_clips'])} clips failed; pose model {info['pose_weights']}, run {info['date']} at "
+    lines += ["", f"_{len(info['failed_clips'])} clips failed; pose model {info['pose_weights']} at {info.get('imgsz', 640)} px, run {info['date']} at "
                   f"commit `{info['commit']}`._"]
     block = "\n".join(lines)
     write_results(args.out, block, TEMPLATE)

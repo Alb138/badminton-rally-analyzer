@@ -9,6 +9,7 @@ import argparse
 import dataclasses
 import hashlib
 import json
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -42,6 +43,8 @@ def run(args) -> int:
     from badminton_analyzer.pose import YoloPoseEstimator
     from badminton_analyzer.tracking.factory import make_tracker
 
+    # Read before the run: a commit made while it runs isn't the code that ran.
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     cfg = load_pipeline_config(args.config)
     tracker_cfg = dict(cfg.tracker)
     if args.tracker_weights:
@@ -65,11 +68,11 @@ def run(args) -> int:
     args.out.with_name("hits_run.json").write_text(json.dumps({
         "tracker": {k: str(v) for k, v in tracker_cfg.items()},
         "tracker_weights_sha256": sha256(weights) if weights.is_file() else None,
-        "pose_weights": str(pose_weights), "hits": dataclasses.asdict(cfg.hits), "split": args.split,
+        "pose_weights": str(pose_weights), "pose_imgsz": cfg.pose.get("imgsz", 640), "commit": commit, "hits": dataclasses.asdict(cfg.hits), "split": args.split,
         "matches": sorted(manifest["match_id"].unique()), "date": date.today().isoformat()}, indent=2),
         encoding="utf-8")
     tracker = make_tracker(tracker_cfg)
-    pose = YoloPoseEstimator(pose_weights, conf=float(cfg.pose["conf"]))
+    pose = YoloPoseEstimator.from_config(cfg.pose)
     rows = evaluate_rallies(manifest, args.clips_manifest.parent, strokes, homography, tracker, pose, cfg, args.out,
                             progress=lambda s: print(s, flush=True))
     print(f"rallies: {len(rows)}, with errors: {(rows['error'] != '').sum()}")
@@ -104,9 +107,10 @@ def score(args) -> int:
         info = json.loads(run_info.read_text(encoding="utf-8"))
         sha = (info.get("tracker_weights_sha256") or "?")[:8]
         commit = args.input.with_name("source_commit.txt")
-        at = commit.read_text(encoding="utf-8").strip()[:7] if commit.exists() else "?"
+        at = info.get("commit") or (commit.read_text(encoding="utf-8").strip()[:7] if commit.exists() else "?")
         lines += ["", "### Where these scores came from", "",
-                  f"- tracker {info['tracker'].get('kind')} (weights sha256 {sha}), pose {info['pose_weights']}, "
+                  f"- tracker {info['tracker'].get('kind')} (weights sha256 {sha}), pose {info['pose_weights']} "
+                  f"at {info.get('pose_imgsz', 640)} px, "
                   f"run {info['date']} at commit {at}; scored {date.today().isoformat()}"]
     block = "\n".join(lines)
     write_results(args.out, block, TEMPLATE)

@@ -74,6 +74,9 @@ class FakeTracker:
 class FakePose:
     """A near and a far player standing still (CLICKS_160 geometry)."""
 
+    def detect_batch(self, frames):
+        return [self.detect(f) for f in frames]
+
     def detect(self, frame):
         return [
             PersonDetection(np.array([70, 55, 90, 88.0]), np.zeros((17, 3)), 0.9),

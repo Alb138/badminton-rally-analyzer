@@ -1,5 +1,6 @@
 """Player detection with YOLOv8-pose and assignment to the near/far court halves."""
 from dataclasses import dataclass
+from itertools import batched
 from pathlib import Path
 from typing import Protocol
 
@@ -12,6 +13,7 @@ from badminton_analyzer.video_io import iter_frames
 
 LEFT_ANKLE, RIGHT_ANKLE = 15, 16
 ANKLE_MIN_CONF = 0.3
+BATCH = 8  # frames per forward pass
 
 
 @dataclass(frozen=True)
@@ -22,24 +24,42 @@ class PersonDetection:
 
 
 class PoseEstimator(Protocol):
-    def detect(self, frame: np.ndarray) -> list[PersonDetection]: ...
+    def detect_batch(self, frames: list[np.ndarray]) -> list[list[PersonDetection]]: ...
 
 
 class YoloPoseEstimator:
-    def __init__(self, weights: str = "yolov8m-pose.pt", conf: float = 0.3, device: str | None = None):
+    """``imgsz`` is the size frames are shrunk to before looking for people.
+
+    The default 640 is what the shot models' training crops were extracted with. The pipeline uses 1280, which
+    finds the far player much more often (docs/results/positions.md).
+    """
+
+    def __init__(self, weights: str = "yolov8m-pose.pt", conf: float = 0.3, device: str | None = None,
+                 imgsz: int = 640, half: bool = False):
         from ultralytics import YOLO
 
         self.model = YOLO(weights)
         self.conf = conf
         self.device = device
+        self.imgsz = imgsz
+        self.half = half  # 16-bit: about a third faster, on a GPU only
+
+    @classmethod
+    def from_config(cls, pose: dict, weights: str | None = None) -> "YoloPoseEstimator":
+        """From the pipeline config's pose section."""
+        return cls(weights or pose["weights"], conf=float(pose["conf"]), imgsz=int(pose.get("imgsz", 640)), half=True)
 
     def detect(self, frame: np.ndarray) -> list[PersonDetection]:
         return self.detect_batch([frame])[0]
 
     def detect_batch(self, frames: list[np.ndarray]) -> list[list[PersonDetection]]:
         """Several frames in one forward pass (much faster on a GPU than one frame at a time)."""
+        import torch
+
         out = []
-        for result in self.model.predict(frames, conf=self.conf, device=self.device, verbose=False):
+        half = self.half and torch.cuda.is_available() and str(self.device) != "cpu"
+        for result in self.model.predict(frames, conf=self.conf, device=self.device, imgsz=self.imgsz, half=half,
+                                         verbose=False):
             if result.boxes is None or len(result.boxes) == 0:
                 out.append([])
                 continue
@@ -84,9 +104,9 @@ def extract_players(
     side_margin_m: float,
     end_margin_m: float,
 ) -> pd.DataFrame:
-    per_frame = [
-        assign_players(estimator.detect(frame), cal, side_margin_m, end_margin_m) for frame in iter_frames(video_path)
-    ]
+    per_frame = []
+    for frames in batched(iter_frames(video_path), BATCH):
+        per_frame += [assign_players(d, cal, side_margin_m, end_margin_m) for d in estimator.detect_batch(list(frames))]
     df = empty_frames_table(len(per_frame))
     for pid in PLAYER_IDS:
         rows = [(i, a[pid]) for i, a in enumerate(per_frame) if a[pid] is not None]

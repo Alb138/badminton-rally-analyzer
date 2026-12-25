@@ -53,7 +53,7 @@ def load_pipeline_config(path: Path) -> PipelineConfig:
 
 
 def build_default_components(cfg: PipelineConfig) -> tuple[ShuttleTracker, PoseEstimator, ShotClassifier]:
-    pose = YoloPoseEstimator(cfg.pose["weights"], conf=float(cfg.pose["conf"]))
+    pose = YoloPoseEstimator.from_config(cfg.pose)
     from badminton_analyzer.shotmodels.classifier import make_shot_classifier  # torch-heavy; only when needed
 
     return make_tracker(cfg.tracker), pose, make_shot_classifier(cfg.shots)
