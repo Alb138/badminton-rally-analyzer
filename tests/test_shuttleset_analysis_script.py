@@ -65,3 +65,16 @@ def test_rerunning_keeps_the_written_conclusions(tmp_path):
     text = run_script(tmp_path).read_text(encoding="utf-8")
     assert text.count("A conclusion written by hand.") == 1
     assert text.count(START) == 1
+
+
+def test_page_carries_every_number_the_conclusions_quote(tmp_path):
+    text = run_script(tmp_path).read_text(encoding="utf-8")
+    assert "hold only the serve" in text  # rallies whose labels stop at the serve
+    assert "MS won minus lost" in text and "WS won minus lost" in text
+    assert "odd number of strokes" in text  # why the server's win rate depends on rally length
+    assert "Matches with a late and close rally" in text
+    for phrase in ("Share of all these rallies ending in an error", "the loser hit more winners",
+                   "the winner made more errors", "final set scores"):
+        assert phrase in text, phrase
+    assert "Axelsen minus Chou" in text
+    assert "last 1.5 m" in text and "| serve |" not in text.split("### 6.")[1]

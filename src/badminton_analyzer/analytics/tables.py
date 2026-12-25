@@ -125,6 +125,7 @@ def build_rallies(strokes: pd.DataFrame) -> pd.DataFrame:
         "score_a_before": before_a, "score_b_before": before_b, "length": groups.size(),
         "ending": ending.where(~(missing | conflict), UNKNOWN),
         "ending_issue": np.select([missing, conflict], ["missing", "conflict"], ""),
+        "complete": ~missing,  # with no recorded ending the labels may stop early (158 hold only the serve)
         "ender": ender, "last_shot": last.shot, "serve_kind": first.raw_type.map(SERVE_KIND).fillna(UNKNOWN),
     })
     return rallies.reset_index()

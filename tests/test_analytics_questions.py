@@ -4,7 +4,8 @@ import pandas as pd
 import pytest
 
 from badminton_analyzer.analytics.questions import (
-    ending_by_shot, is_late_close, pressure, rally_endings, serve_advantage, serve_kinds, shot_risk_reward,
+    ending_by_shot, is_late_close, pressure, rally_endings, serve_advantage, serve_kinds, serve_parity,
+    shot_risk_reward,
 )
 from tests.analytics_data import rally_rows
 
@@ -41,16 +42,18 @@ def test_shot_risk_reward_counts_only_the_rally_ending_stroke():
     assert t.loc["smash", "err"] == 0.25
     assert t.loc["clear", ["strokes", "win", "err"]].tolist() == [1, 1.0, 0.0]
     assert list(t.index) == ["serve", "smash", "clear"]
+    assert t.loc["smash", ["net", "net_low", "net_high"]].tolist() == [0.0, 0.0, 0.0]  # wins minus errors
+    assert t.loc["clear", "net"] == 1.0
 
 
 def test_serve_advantage_by_length_bin():
     r = rally_rows(length=[2, 5, 15, 8], server="P1", winner=["P1", "P2", "P1", None])
     t = serve_advantage(r).set_index("length")
-    assert list(t.index) == ["all", "1-3", "4-6", "7-12", "13+"]
+    assert list(t.index) == ["all", "1-4", "5-8", "9-12", "13+"]
     assert t.loc["all", "server_win"] == pytest.approx(2 / 3)
     assert t.loc["all", "rallies"] == 3
-    assert t.loc[["1-3", "4-6", "13+"], "server_win"].tolist() == [1.0, 0.0, 1.0]
-    assert t.loc["7-12", "rallies"] == 0 and math.isnan(t.loc["7-12", "server_win"])
+    assert t.loc[["1-4", "5-8", "13+"], "server_win"].tolist() == [1.0, 0.0, 1.0]
+    assert t.loc["9-12", "rallies"] == 0 and math.isnan(t.loc["9-12", "server_win"])
 
 
 def test_serve_kinds_share_and_server_win():
@@ -70,3 +73,22 @@ def test_pressure_uses_the_score_before_the_rally():
     assert t.loc["error_share", ["late_close", "other", "diff"]].tolist() == pytest.approx([1.0, 0.25, 0.75])
     assert t.loc["mean_length", ["late_close", "other", "diff"]].tolist() == pytest.approx([5.0, 10.0, -5.0])
     assert t.loc["error_share", ["late_close_rallies", "other_rallies"]].tolist() == [2, 4]
+    assert t.loc["error_share", "late_close_matches"] == 1
+
+
+def test_length_and_serve_type_leave_out_rallies_with_no_recorded_ending():
+    r = rally_rows(complete=[True, True, False], length=[2, 6, 1], serve_kind=["short", "long", "unknown"],
+                   ending=["winner", "out", "unknown"], winner=["P1", "P2", "P1"])
+    by_length = serve_advantage(r).set_index("length")
+    assert by_length.loc["1-4", "rallies"] == 1  # the labels stop early in the third rally: its length isn't known
+    assert by_length.loc["all", "rallies"] == 3  # its server and winner are
+    assert serve_kinds(r).rallies.tolist() == [1, 1, 0]
+    length = pressure(r).set_index("measure").loc["mean_length"]
+    assert (length.other, length.other_rallies) == (4.0, 2)
+
+
+def test_serve_parity_splits_odd_and_even_lengths():
+    r = rally_rows(complete=[True, True, True, False], length=[1, 3, 4, 1], server="P1", winner=["P1", "P2", "P1", "P1"])
+    t = serve_parity(r).set_index("length")
+    assert t.loc["odd", ["server_win", "rallies"]].tolist() == [0.5, 2]
+    assert t.loc["even", ["server_win", "rallies"]].tolist() == [1.0, 1]

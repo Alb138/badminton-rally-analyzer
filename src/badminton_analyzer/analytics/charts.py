@@ -4,6 +4,7 @@ Colours were checked for colour-blind separation with a palette validator. Each 
 in every chart: rally endings (winner, out, net, short), winners against errors, and the two players. The
 page's tables carry every plotted value, since some colours are light on white.
 """
+from functools import wraps
 from pathlib import Path
 
 import matplotlib
@@ -14,7 +15,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
-from matplotlib.ticker import PercentFormatter  # noqa: E402
+from matplotlib.ticker import MultipleLocator, PercentFormatter  # noqa: E402
 
 from badminton_analyzer.analytics.tables import ENDINGS  # noqa: E402
 from badminton_analyzer.court import (  # noqa: E402
@@ -58,6 +59,25 @@ def _save(fig, out: Path) -> Path:
     return out
 
 
+def percent_axis(axis, step: float) -> None:
+    """Whole-percent tick labels at multiples of `step`, so no label is a rounded position."""
+    axis.set_major_locator(MultipleLocator(step))
+    axis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+
+
+def _or_no_data(plot):
+    """Draw a "no data" panel when there is nothing to plot (a filter that left no matches)."""
+    @wraps(plot)
+    def wrapper(data, out: Path) -> Path:
+        if len(data):
+            return plot(data, out)
+        fig, ax = plt.subplots(figsize=(4, 2))
+        ax.text(0.5, 0.5, "no data", ha="center", va="center", color=TEXT_2)
+        ax.set_axis_off()
+        return _save(fig, out)
+    return wrapper
+
+
 def _reference(ax, value: float, label: str, at_x: float) -> None:
     """A dashed horizontal reference line, named at data x `at_x` (chosen to sit clear of the marks)."""
     ax.axhline(value, color=TEXT_2, linewidth=1.5, linestyle=(0, (6, 4)), zorder=1)
@@ -87,6 +107,7 @@ def margin_legend_handles() -> list[Patch]:
             Patch(facecolor=WINNER_COLOUR, label="from the winner hitting more winners")]
 
 
+@_or_no_data
 def plot_endings(df: pd.DataFrame, out: Path) -> Path:
     """Q1: one stacked bar per event, split by how the rally ended."""
     events = list(dict.fromkeys(df.event))
@@ -105,7 +126,7 @@ def plot_endings(df: pd.DataFrame, out: Path) -> Path:
                                        for e in events])
     ax.invert_yaxis()
     ax.set_xlim(0, 1)
-    ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    percent_axis(ax.xaxis, 0.2)
     ax.set_xlabel("Share of rallies, by how they ended")
     _style(ax, "x")
     ax.legend(ncol=5, loc="lower left", bbox_to_anchor=(0, 1.02), frameon=False, fontsize=8, handlelength=1)
@@ -117,6 +138,7 @@ def _panels(n: int, width: float = 4.2, height: float = 3.6, sharey: bool = True
     return fig, list(axes[0])
 
 
+@_or_no_data
 def plot_risk_reward(df: pd.DataFrame, out: Path) -> Path:
     """Q2: per shot type, share ending the rally in the hitter's error (x) against outright winners (y)."""
     events = list(dict.fromkeys(df.event))
@@ -135,13 +157,14 @@ def plot_risk_reward(df: pd.DataFrame, out: Path) -> Path:
         label_points(ax, part.err, part.win, [SHOT_NAMES.get(s, s) for s in part.shot])
         ax.set_title(EVENT_NAMES.get(event, event), loc="left", fontsize=9)
         ax.set_xlabel("Lost the rally by the hitter's error")
-        ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+        percent_axis(ax.xaxis, 0.05)
         _style(ax, "both")
     axes[0].set_ylabel("Won the rally outright")
-    axes[0].yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    percent_axis(axes[0].yaxis, 0.05)
     return _save(fig, out)
 
 
+@_or_no_data
 def plot_serve_advantage(df: pd.DataFrame, out: Path) -> Path:
     """Q3: the server's rally win rate by rally length, with a 50% no-edge line."""
     events = list(dict.fromkeys(df.event))
@@ -159,7 +182,7 @@ def plot_serve_advantage(df: pd.DataFrame, out: Path) -> Path:
         _style(ax)
     axes[0].set_ylim(0.25, 0.75)
     axes[0].set_ylabel("Rallies won by the server")
-    axes[0].yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+    percent_axis(axes[0].yaxis, 0.1)
     return _save(fig, out)
 
 
@@ -168,6 +191,7 @@ def _surname(name: str) -> str:
     return caps[0] if caps else str(name).split()[-1]
 
 
+@_or_no_data
 def plot_margin(per_match: pd.DataFrame, out: Path) -> Path:
     """Q5: each match's point margin, split into more winners and fewer errors (either part can be negative)."""
     d = per_match.sort_values("margin").reset_index(drop=True)
@@ -191,6 +215,7 @@ def plot_margin(per_match: pd.DataFrame, out: Path) -> Path:
     return _save(fig, out)
 
 
+@_or_no_data
 def plot_shot_mix(df: pd.DataFrame, out: Path) -> Path:
     """Q6: each player's share of each shot type, side by side."""
     players = list(dict.fromkeys(df.player))
@@ -204,8 +229,8 @@ def plot_shot_mix(df: pd.DataFrame, out: Path) -> Path:
         ax.bar(x + offset, part.share, width=width * 0.9, color=colour, label=f"{player} ({int(part.strokes.max()):,} shots)",
                yerr=[part.share - part.low, part.high - part.share], ecolor=TEXT_2, error_kw={"elinewidth": 1})
     ax.set_xticks(x, [SHOT_NAMES[s] for s in shots])
-    ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
-    ax.set_ylabel("Share of the player's shots")
+    percent_axis(ax.yaxis, 0.05)
+    ax.set_ylabel("Share of the player's shots after the serve")
     _style(ax)
     ax.legend(frameon=False, fontsize=8, loc="upper right")
     return _save(fig, out)
@@ -227,6 +252,7 @@ def draw_half_court(ax) -> None:
                 fontsize=8, color=TEXT_2)
 
 
+@_or_no_data
 def plot_landings(points: dict[str, pd.DataFrame], out: Path) -> Path:
     """Q6: where each player's shots land in the opponent's half, as a share of their landings per cell."""
     fig, axes = _panels(len(points), width=3.2, height=4.4, sharey=False)

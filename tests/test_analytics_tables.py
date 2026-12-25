@@ -142,3 +142,10 @@ def test_unlabelled_points_are_points_in_the_final_scores_with_no_labelled_rally
                     raw_rally("M1", "set2", 1, "AB", (0, 1), WINNER)])
     t = unlabelled_points(s, build_rallies(s)).set_index("event")
     assert t.loc["MS", ["points", "rallies", "unlabelled"]].tolist() == [4, 3, 1]
+
+
+def test_a_rally_with_no_recorded_ending_is_incomplete():
+    r = rallies_of([raw_rally("M1", "set1", 1, "A", (1, 0), types=["未知球種"]),  # only the serve is labelled
+                    raw_rally("M1", "set1", 2, "AB", (2, 0), OUT),
+                    raw_rally("M1", "set1", 3, "AB", (2, 1), OUT)])  # contradicts the point winner, but it ended
+    assert r.complete.tolist() == [False, True, True]

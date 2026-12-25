@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from badminton_analyzer.analytics.resample import (
-    N_DRAWS, by_match, estimate, match_weights, paired_mean, ratio, ratio_diff,
+    N_DRAWS, by_match, estimate, estimate_gap, match_weights, paired_mean, ratio, ratio_diff,
 )
 
 
@@ -46,6 +46,15 @@ def test_empty_denominator_gives_nan_not_an_error():
     assert math.isnan(e.value) and math.isnan(e.low) and math.isnan(e.high)
     none = estimate(ratio(np.array([]), np.array([])), 0)
     assert math.isnan(none.value) and math.isnan(none.low)
+
+
+def test_gap_between_two_sets_of_matches_resamples_each_separately():
+    same = estimate_gap(ratio(np.full(3, 4.0), np.full(3, 10.0)), 3, ratio(np.full(5, 1.0), np.full(5, 10.0)), 5)
+    assert np.allclose([same.value, same.low, same.high], 0.3)
+    varied = ratio(np.array([0.0, 10.0]), np.array([10.0, 10.0]))
+    gap = estimate_gap(varied, 2, varied, 2)
+    assert gap.value == 0.0 and gap.low < 0 < gap.high  # the same draws on both sides would give zero width
+    assert math.isnan(estimate_gap(varied, 2, ratio(np.array([]), np.array([])), 0).value)
 
 
 def test_by_match_aligns_and_fills_missing_matches_with_zero():

@@ -85,3 +85,21 @@ def test_point_labels_do_not_overlap():
     boxes = [t.get_window_extent(renderer) for t in texts]
     assert not any(a.overlaps(b) for i, a in enumerate(boxes) for b in boxes[i + 1:])
     plt.close(fig)
+
+
+def test_percent_axis_labels_equal_their_tick_positions():
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.set_xlim(0, 0.17)
+    charts.percent_axis(ax.xaxis, 0.05)
+    fig.canvas.draw()
+    labels = {round(float(p), 4): t.get_text() for p, t in zip(ax.get_xticks(), ax.get_xticklabels()) if t.get_text()}
+    assert all(float(text.rstrip("%").replace("\u2212", "-")) / 100 == pytest.approx(pos) for pos, text in labels.items())
+    assert labels[0.05] == "5%"
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_a_chart_with_no_rows_writes_a_no_data_panel(tmp_path, name):
+    out = CASES[name][0]({} if name == "landings" else pd.DataFrame(), tmp_path / f"{name}.png")
+    assert iio.imread(out).shape[0] > 100

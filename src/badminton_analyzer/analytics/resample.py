@@ -45,6 +45,20 @@ def estimate(stat: Stat, n_matches: int, n_draws: int = N_DRAWS, seed: int = SEE
     return Estimate(value, float(low), float(high))
 
 
+def estimate_gap(stat_a: Stat, n_a: int, stat_b: Stat, n_b: int, n_draws: int = N_DRAWS, seed: int = SEED,
+                 level: float = LEVEL) -> Estimate:
+    """a minus b for statistics resting on two separate sets of matches, each resampled on its own."""
+    if n_a == 0 or n_b == 0:
+        return Estimate(NAN, NAN, NAN)
+    value = float(stat_a(np.ones((1, n_a)))[0] - stat_b(np.ones((1, n_b)))[0])
+    draws = stat_a(match_weights(n_a, n_draws, seed)) - stat_b(match_weights(n_b, n_draws, seed + 1))
+    if np.isnan(draws).all():
+        return Estimate(value, NAN, NAN)
+    tail = (1 - level) / 2 * 100
+    low, high = np.nanpercentile(draws, [tail, 100 - tail])
+    return Estimate(value, float(low), float(high))
+
+
 def ratio(num: np.ndarray, den: np.ndarray) -> Stat:
     """Weighted total of `num` over weighted total of `den` (NaN when the denominator is 0)."""
     num, den = np.asarray(num, float), np.asarray(den, float)

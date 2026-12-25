@@ -42,7 +42,7 @@ def homography_frame(match_ids) -> pd.DataFrame:
 RALLY_DEFAULTS = {
     "match_id": "M1", "set_id": "set1", "event": "MS", "match_winner": "P1", "match_loser": "P2",
     "server": "P1", "receiver": "P2", "winner": "P1", "score_a_before": 0, "score_b_before": 0, "length": 5,
-    "ending": "winner", "ending_issue": "", "ender": "P1", "last_shot": "smash", "serve_kind": "short",
+    "ending": "winner", "ending_issue": "", "complete": True, "ender": "P1", "last_shot": "smash", "serve_kind": "short",
 }
 
 
