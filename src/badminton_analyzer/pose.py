@@ -42,7 +42,7 @@ class YoloPoseEstimator:
         self.conf = conf
         self.device = device
         self.imgsz = imgsz
-        self.half = half  # 16-bit: about a third faster, on a GPU only
+        self.quantize = 16 if half else None  # 16-bit: about a third faster on a GPU; ignored on a CPU
 
     @classmethod
     def from_config(cls, pose: dict, weights: str | None = None) -> "YoloPoseEstimator":
@@ -54,12 +54,9 @@ class YoloPoseEstimator:
 
     def detect_batch(self, frames: list[np.ndarray]) -> list[list[PersonDetection]]:
         """Several frames in one forward pass (much faster on a GPU than one frame at a time)."""
-        import torch
-
         out = []
-        half = self.half and torch.cuda.is_available() and str(self.device) != "cpu"
-        for result in self.model.predict(frames, conf=self.conf, device=self.device, imgsz=self.imgsz, half=half,
-                                         verbose=False):
+        for result in self.model.predict(frames, conf=self.conf, device=self.device, imgsz=self.imgsz,
+                                         quantize=self.quantize, verbose=False):
             if result.boxes is None or len(result.boxes) == 0:
                 out.append([])
                 continue
