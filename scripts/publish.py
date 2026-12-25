@@ -14,7 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "badminton-rally-analyzer"
 WEIGHTS = ("tracknet_best.pt", "shot_video_best.pt")
-PINNED = {"torch": "torch==2.11.0", "torchvision": "torchvision==0.26.0"}  # as in uv.lock, and supported by ZeroGPU
+PINNED = {"torch": "torch==2.11.0", "torchvision": "torchvision==0.26.0",  # supported by ZeroGPU
+          "ultralytics": "ultralytics==8.4.213"}  # all as in uv.lock
 NOT_ON_THE_PAGE = {"yt-dlp", "gradio"}  # downloading training videos; set by sdk_version in space/README.md
 MADE_BY = ".made_by_publish_py"
 

@@ -36,6 +36,9 @@ class Limits:
     max_height: int = 1080
 
 
+NO_LIMITS = Limits(max_frames=10**9, max_height=10**9)  # the local app: only checks that the file is a video
+
+
 @dataclass(frozen=True)
 class Example:
     title: str
@@ -55,7 +58,9 @@ def check_clip(video_path: str, limits: Limits) -> str | None:
     """Why this clip can't be analyzed, in words for the visitor, or None when it can."""
     try:
         meta = read_video_meta(Path(video_path))
-        n = meta.n_frames if meta.n_frames > limits.max_frames else count_frames(Path(video_path), limits.max_frames + 1)
+        n = meta.n_frames
+        if n <= limits.max_frames:  # containers can understate or omit their length
+            n = count_frames(Path(video_path), limits.max_frames + 1)
     except (OSError, ValueError):
         n = 0
     if n == 0:
@@ -171,7 +176,7 @@ def _example_tab(examples: Sequence[Example], note: str) -> None:
                outputs=results)
 
 
-def _upload_tab(run: Callable, note: str) -> None:
+def _upload_tab(run: Callable, note: str, limits: Limits | None) -> None:
     gr.Markdown("Upload a singles rally clip, click the 4 outer court corners, then Analyze." + (f" {note}" if note else ""))
     points = gr.State([])
     base_frame = gr.State(None)
@@ -188,12 +193,10 @@ def _upload_tab(run: Callable, note: str) -> None:
 
     def on_upload(video_path):
         nothing = (None, None, None)  # the last clip's results would look like this one's
-        if not video_path:
-            return None, None, [], "", gr.Slider(maximum=1, value=0), *nothing
-        try:
-            frame = frame_at(video_path, 0)
-        except (OSError, ValueError):
-            return None, None, [], "That file can't be read as a video. Try an MP4.", gr.Slider(maximum=1, value=0), *nothing
+        problem = check_clip(video_path, limits or NO_LIMITS) if video_path else ""
+        if not video_path or problem:
+            return None, None, [], problem, gr.Slider(maximum=1, value=0), *nothing
+        frame = frame_at(video_path, 0)
         last = max(read_video_meta(Path(video_path)).n_frames - 1, 1)
         return frame, frame, [], "Click the 4 outer court corners (0/4).", gr.Slider(maximum=last, value=0), *nothing
 
@@ -233,9 +236,9 @@ def build_app(config_path: str = DEFAULT_CONFIG, detect_fn: Callable = detect, l
             with gr.Tab("See an example"):
                 _example_tab(examples, example_note)
             with gr.Tab("Analyze your own clip"):
-                _upload_tab(run, note)
+                _upload_tab(run, note, limits)
         else:
-            _upload_tab(run, note)
+            _upload_tab(run, note, limits)
     return demo
 
 

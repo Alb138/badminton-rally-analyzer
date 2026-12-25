@@ -157,3 +157,12 @@ def test_the_page_opens_on_the_first_example(tmp_path):
 
 def test_without_examples_there_are_no_tabs():
     assert "See an example" not in labels(app.build_app(str(CONFIG)))
+
+
+def test_a_clip_over_the_limit_is_refused_at_upload_before_any_clicking(tmp_path):
+    demo = app.build_app(str(CONFIG), limits=Limits(max_frames=30))
+    [on_upload] = [f.fn for f in demo.fns.values() if getattr(f.fn, "__name__", "") == "on_upload"]
+    frame, _, _, status, *_ = on_upload(str(make_video(tmp_path / "long.mp4", n_frames=40)))
+    assert frame is None and "Trim" in status
+    frame, _, _, status, *_ = on_upload(str(make_video(tmp_path / "ok.mp4", n_frames=20)))
+    assert frame is not None and "corners" in status

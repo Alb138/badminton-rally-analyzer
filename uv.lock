@@ -84,7 +84,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6" },
     { name = "torch", specifier = ">=2.5", index = "https://download.pytorch.org/whl/cu128" },
     { name = "torchvision", specifier = ">=0.20", index = "https://download.pytorch.org/whl/cu128" },
-    { name = "ultralytics", specifier = ">=8.3" },
+    { name = "ultralytics", specifier = ">=8.4.213" },
     { name = "yt-dlp" },
 ]
 provides-extras = ["dev", "tracknetv3"]
