@@ -26,9 +26,9 @@ Separately, hand labels from 44 professional matches were used to ask how points
 
 ## What went wrong, and what it taught
 
-**The weakest link wasn't a model.** The two trained models score well on their own, but the simple rule between them finds only 58% of hits. A shot whose hit isn't found never reaches the classifier. Measuring the whole chain, not just the parts, is what showed this.
+**The weakest link wasn't a model.** The two trained models score well on their own, but the simple rule between them finds only 60% of hits. A shot whose hit isn't found never reaches the classifier. Measuring the whole chain, not just the parts, is what showed this.
 
-**A default setting hid the far player.** While choosing examples for the demo, one far player was in plain view but found in only 43% of frames. The player detector was shrinking every frame to 640 pixels. At full size, the share of labelled hits where the far player was found went from 83.4% to 99.1%. I noticed the problem on a test clip and first tried larger sizes on a few test frames. The size itself was then chosen on 41 validation rallies, and the full test matches were measured again. ([positions](results/positions.md))
+**A default setting hid the far player.** While choosing examples for the demo, one far player was in plain view but found in only 43% of frames. The player detector was shrinking every frame to 640 pixels. At full size, the share of labelled hits where the far player was found went from 83.4% to 99.1%, and the share of found hits credited to the right player went from 87% to 91%. I noticed the problem on a test clip and first tried larger sizes on a few test frames. The size itself was then chosen on 41 validation rallies, and the full test matches were measured again. ([positions](results/positions.md), [hits](results/hits.md))
 
 **Some errors are disagreements.** Far players are placed 0.75 m further back than their hand labels. Part of that is real error, but the labels usually mark one foot, while this project uses the midpoint between the ankles.
 

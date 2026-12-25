@@ -7,6 +7,8 @@
   },
   "tracker_weights_sha256": "fe5de428c59a23943e0eca1649c2fdcedbd6a2b5ef520e60dc13f1e019419307",
   "pose_weights": "yolov8m-pose.pt",
+  "pose_imgsz": 1280,
+  "commit": "5cdc54f",
   "hits": {
     "min_gap_s": 0.25,
     "min_turn_deg": 45.0,
@@ -26,5 +28,5 @@
     "Kento_MOMOTA_CHOU_Tien_Chen_KOREA_OPEN_2019_Final",
     "Viktor_AXELSEN_NG_Ka_Long_Angus_Malaysia_Masters_2020_SemiFinals"
   ],
-  "date": "2026-12-23"
+  "date": "2026-12-25"
 }

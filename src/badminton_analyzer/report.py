@@ -22,7 +22,7 @@ LOW_COVERAGE = 0.9  # seen in fewer frames than this: distance only counts movem
 BARELY_SEEN = 0.1  # below this a distance would mean nothing
 CELL_M = 0.5  # about the typical position error, so finer cells would show noise
 # Shares of labelled hits found on the ShuttleSet test matches: docs/results/hits.md.
-HITS_FOUND = {"all": 0.58, "near": 0.70, "far": 0.49}
+HITS_FOUND = {"all": 0.60, "near": 0.71, "far": 0.52}
 # Median distance between found and labelled positions on the same matches: docs/results/positions.md.
 POSITION_ERROR_M = {"near": 0.49, "far": 0.84}
 # Orange and blue, as in the annotated video, in the shades 4a's palette check passed on white.

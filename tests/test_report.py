@@ -73,7 +73,8 @@ def test_report_says_found_shots_and_what_is_usually_missed():
     said = " ".join(texts(fig))
     assert "5.0 s" in said and "3 shots found" in said
     assert "Near player" in said and "Far player" in said
-    assert "58%" in said  # the share of shots the pipeline finds on the test matches
+    # the shares of shots the pipeline finds on the test matches: all, near and far
+    assert "60%" in said and "71%" in said and "52%" in said
     assert "0.49 m" in said and "0.84 m" in said  # typical position errors, near and far
     assert "too far back" in said  # the far player's error leans one way
     assert "wrong" in said  # shot types and who hit it can be wrong too

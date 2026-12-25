@@ -74,11 +74,11 @@ The pipeline finds hits with a simple rule: a sharp turn in the tracked shuttle 
 
 | Precision | Recall | F1 | Hitter side right |
 | --- | --- | --- | --- |
-| 0.916 | 0.583 | 0.713 | 0.867 |
+| 0.915 | 0.597 | 0.722 | 0.912 |
 
 When it reports a hit there almost always was one, but it misses about 4 in 10. Most misses come from:
-- **The far player:** recall 0.49 against 0.70 for the near player. Far from the camera, the shuttle is small and its turn spans only a few pixels.
-- **Serves and rally-ending shots:** recall 0.40 and 0.43. At the start the shuttle often isn't tracked yet, and at the end there is no turn to see.
+- **The far player:** recall 0.52 against 0.71 for the near player. Far from the camera, the shuttle is small and its turn spans only a few pixels.
+- **Serves and rally-ending shots:** recall 0.40 and 0.44. At the start the shuttle often isn't tracked yet, and at the end there is no turn to see.
 
 A shot the pipeline misses gets no label, and a hit given to the wrong player gets a label for that player's crop. A learned hit detector is the clear next step. Details: [`docs/results/hits.md`](docs/results/hits.md).
 
