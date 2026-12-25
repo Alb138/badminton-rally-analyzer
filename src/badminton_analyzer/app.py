@@ -89,7 +89,7 @@ def build_app(config_path: str = DEFAULT_CONFIG) -> gr.Blocks:
         status = gr.Markdown()
         with gr.Row():
             video_out = gr.Video(label="Annotated rally")
-            report_out = gr.Image(label="Rally report", type="filepath", interactive=False)
+            report_out = gr.Image(label="Rally report", show_label=False, type="filepath", interactive=False)
         with gr.Accordion("Raw numbers", open=False):
             stats_out = gr.JSON(label="Rally stats")
 

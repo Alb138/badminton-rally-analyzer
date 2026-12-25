@@ -37,4 +37,4 @@ So the report leads with movement, and calls shots "found", never the rally's fu
 - **C. Drawing the stats onto the video.** The video already carries the shuttle path, skeletons and court inset; more would crowd it.
 
 ## Left to the builder
-Layout, colours (reused from 4a's charts), cell sizes, and label placement on the timeline.
+Layout, colours (each player keeps their colour from the annotated video), cell sizes, and label placement on the timeline.

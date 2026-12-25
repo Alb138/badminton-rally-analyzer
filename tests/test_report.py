@@ -101,3 +101,18 @@ def test_an_empty_clip_still_gives_a_report(tmp_path):
     f = build_frames(0)
     out = draw_report(f, empty_shots_table(), rally_stats(f, empty_shots_table(), FPS), tmp_path / "report.png")
     assert out.exists()
+
+
+def test_players_keep_their_colours_from_the_video():
+    # The video draws the near player in orange and the far one in blue.
+    import colorsys
+
+    from matplotlib.colors import to_rgb
+
+    from badminton_analyzer.render import PLAYER_COLORS
+    from badminton_analyzer.report import PLAYER_COLOUR
+    for pid in ("near", "far"):
+        b, g, r = PLAYER_COLORS[pid]
+        video = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[0]
+        report = colorsys.rgb_to_hsv(*to_rgb(PLAYER_COLOUR[pid]))[0]
+        assert abs(video - report) < 0.08, pid

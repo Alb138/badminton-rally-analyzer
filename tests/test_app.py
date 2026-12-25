@@ -39,3 +39,9 @@ def test_analyze_runs_pipeline(monkeypatch, tmp_path):
     video_out, report, stats, status = analyze(str(make_video(tmp_path / "a b.mp4", n_frames=60)), CLICKS_160, str(CONFIG), tmp_path)
     assert Path(video_out).exists() and Path(report).name == "report.png" and Path(report).exists()
     assert stats["n_frames"] == 60 and status.startswith("Done") and "found" in status
+
+
+def test_the_apps_label_does_not_cover_the_reports_title():
+    demo = app.build_app(str(CONFIG))
+    [report] = [b for b in demo.blocks.values() if getattr(b, "label", None) == "Rally report"]
+    assert report.show_label is False

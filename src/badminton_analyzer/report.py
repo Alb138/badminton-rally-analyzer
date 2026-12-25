@@ -9,10 +9,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 
 from badminton_analyzer.analytics.charts import (
-    DENSITY, GRID, PLAYER_COLOURS, SHOT_NAMES, SURFACE, TEXT, TEXT_2, draw_half_court,
+    DENSITY, ENDING_COLOURS, GRID, SHOT_NAMES, SURFACE, TEXT, TEXT_2, draw_half_court,
 )
 from badminton_analyzer.court import COURT_LENGTH_M, COURT_WIDTH_M, NET_Y_M
 from badminton_analyzer.schema import PLAYER_IDS
@@ -23,6 +24,10 @@ CELL_M = 0.5  # about the typical position error, so finer cells would show nois
 HITS_FOUND = {"all": 0.58, "near": 0.70, "far": 0.49}
 # Median distance between found and labelled positions on the same matches: docs/results/positions.md.
 POSITION_ERROR_M = {"near": 0.51, "far": 0.85}
+# Orange and blue, as in the annotated video, in the shades 4a's palette check passed on white.
+PLAYER_COLOUR = {"near": ENDING_COLOURS["out"], "far": ENDING_COLOURS["winner"]}
+TIME_SPENT = {"near": LinearSegmentedColormap.from_list(
+    "near", [SURFACE, "#fde0d0", "#f9b48f", PLAYER_COLOUR["near"], "#b84a12", "#742b06"]), "far": DENSITY}
 PLAYER_NAMES = {"near": "Near player", "far": "Far player"}
 ROOM_X, ROOM_BACK = 1.0, 2.5  # metres shown beyond the lines, a little more than the pipeline's court margins
 LABEL_PT = 8
@@ -67,10 +72,10 @@ def _density(frames: pd.DataFrame, pid: str) -> tuple[np.ndarray, np.ndarray, np
     return xs, ys, counts.T / len(seen)
 
 
-def _draw_map(ax, pid: str, density, vmax: float, shots: pd.DataFrame, player: dict, colour: str) -> None:
+def _draw_map(ax, pid: str, density, vmax: float, shots: pd.DataFrame, player: dict) -> None:
     if density is not None:
         xs, ys, share = density
-        ax.pcolormesh(xs, ys, share, cmap=DENSITY, vmin=0, vmax=vmax)
+        ax.pcolormesh(xs, ys, share, cmap=TIME_SPENT[pid], vmin=0, vmax=vmax)
     draw_half_court(ax, near=pid == "near")
     mine = shots[shots["hitter"] == pid]
     ax.scatter(mine["hitter_court_x"], mine["hitter_court_y"], s=34, facecolor=SURFACE, edgecolor=TEXT, linewidth=1.3,
@@ -82,21 +87,21 @@ def _draw_map(ax, pid: str, density, vmax: float, shots: pd.DataFrame, player: d
     ax.set_yticks([])
     for spine in ax.spines.values():
         spine.set_visible(False)
-    ax.set_title(PLAYER_NAMES[pid], fontsize=11, fontweight="bold", color=colour)
+    ax.set_title(PLAYER_NAMES[pid], fontsize=11, fontweight="bold", color=TEXT)
     ax.set_xlabel("\n".join(player_lines(player)), fontsize=9.5)
 
 
 def _draw_timeline(ax, shots: list[dict], duration: float, axis_width_in: float) -> None:
     per_second = axis_width_in * 72 / duration  # points along the axis
     top = 0.0
-    for pid, colour in zip(PLAYER_IDS, PLAYER_COLOURS):  # near at the bottom, far above it, as in the video
+    for pid in PLAYER_IDS:  # near at the bottom, far above it, as in the video
         mine = [s for s in shots if s["hitter"] == pid]
         names = ["?" if s["shot_type"] == "unknown" else SHOT_NAMES.get(s["shot_type"], s["shot_type"]) for s in mine]
         widths = [(len(name) * 0.62 + 0.8) * LABEL_PT / per_second for name in names]
         levels = stagger([s["time_s"] - w / 2 for s, w in zip(mine, widths)], widths)
         base = top
         ax.axhline(base, color=GRID, linewidth=1.5, zorder=1)
-        ax.scatter([s["time_s"] for s in mine], [base] * len(mine), s=38, color=colour, edgecolor=SURFACE,
+        ax.scatter([s["time_s"] for s in mine], [base] * len(mine), s=38, color=PLAYER_COLOUR[pid], edgecolor=SURFACE,
                    linewidth=1.2, zorder=3)
         for s, name, level in zip(mine, names, levels):
             y = base + 0.28 + 0.3 * level
@@ -105,7 +110,7 @@ def _draw_timeline(ax, shots: list[dict], duration: float, axis_width_in: float)
             ax.text(s["time_s"], y, name, ha="center", va="bottom", fontsize=LABEL_PT, color=TEXT,
                     bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 0.5})
         ax.text(-0.015, base, PLAYER_NAMES[pid].split()[0], transform=ax.get_yaxis_transform(), ha="right",
-                va="center", fontsize=9, color=colour, fontweight="bold")
+                va="center", fontsize=9, color=TEXT)
         top = base + 0.95 + 0.3 * max(levels, default=0)
     if not shots:
         ax.text(0.5, 0.5, "No shots found", transform=ax.transAxes, ha="center", va="center", color=TEXT_2)
@@ -119,17 +124,17 @@ def _draw_timeline(ax, shots: list[dict], duration: float, axis_width_in: float)
 
 
 def build_figure(frames: pd.DataFrame, shots: pd.DataFrame, stats: dict) -> Figure:
-    fig = Figure(figsize=(8, 8.4), facecolor=SURFACE)  # not pyplot: the app draws from worker threads
+    fig = Figure(figsize=(8, 8.6), facecolor=SURFACE)  # not pyplot: the app draws from worker threads
     near, far = fig.add_axes([0.06, 0.40, 0.42, 0.47]), fig.add_axes([0.52, 0.40, 0.42, 0.47])
-    line = fig.add_axes([0.09, 0.115, 0.87, 0.17])
+    line = fig.add_axes([0.09, 0.13, 0.87, 0.16])
     duration = stats["duration_s"] or 0.0
     found = f"{stats['n_shots']} shot{'' if stats['n_shots'] == 1 else 's'} found"
     fig.text(0.06, 0.955, "Rally report", fontsize=16, fontweight="bold", color=TEXT)
     fig.text(0.06, 0.925, f"{duration:.1f} s, {found}", fontsize=11, color=TEXT_2)
     maps = {pid: _density(frames, pid) for pid in PLAYER_IDS}
     vmax = max((float(m[2].max()) for m in maps.values() if m is not None), default=1.0)  # one scale for both
-    for ax, pid, colour in zip((near, far), PLAYER_IDS, PLAYER_COLOURS):
-        _draw_map(ax, pid, maps[pid], vmax, shots, stats["players"][pid], colour)
+    for ax, pid in zip((near, far), PLAYER_IDS):
+        _draw_map(ax, pid, maps[pid], vmax, shots, stats["players"][pid])
     fig.text(0.5, 0.325, "Darker: more time spent there.  Circles: where a found shot was hit from.", ha="center",
              fontsize=8.5, color=TEXT_2)
     fig.text(0.06, 0.29, "Shots found, over time", fontsize=11, fontweight="bold", color=TEXT)
@@ -139,7 +144,7 @@ def build_figure(frames: pd.DataFrame, shots: pd.DataFrame, stats: dict) -> Figu
             f"{HITS_FOUND['far']:.0%} of the far player's), so this rally probably had more. Positions are "
             f"typically off by {POSITION_ERROR_M['near']:.2f} m for the near player and "
             f"{POSITION_ERROR_M['far']:.2f} m for the far one.")
-    fig.text(0.06, 0.055, textwrap.fill(note, 118), fontsize=8.5, color=TEXT_2, va="top")
+    fig.text(0.06, 0.07, textwrap.fill(note, 118), fontsize=8.5, color=TEXT_2, va="top")
     return fig
 
 
