@@ -33,16 +33,21 @@ def texts(fig):
 
 
 def test_a_well_seen_player_gets_a_plain_distance():
-    assert player_lines({"distance_m": 30.783, "detected_frac": 0.984}) == ["30.8 m covered", "Seen in 98% of frames"]
+    assert player_lines({"distance_m": 30.783, "detected_frac": 0.984}) == [
+        "About 31 m covered", "Seen in 98% of frames"]
 
 
 def test_a_partly_seen_player_is_told_the_distance_is_probably_too_low():
     lines = player_lines({"distance_m": 24.903, "detected_frac": 0.859})
-    assert lines == ["24.9 m covered, probably too low", "Seen in 86% of frames"]
+    assert lines == ["About 25 m covered, probably too low", "Seen in 86% of frames"]
 
 
 def test_a_player_never_seen_has_no_distance():
     assert player_lines({"distance_m": 0.0, "detected_frac": 0.0}) == ["Not seen in this clip"]
+
+
+def test_a_player_barely_seen_has_no_distance():
+    assert player_lines({"distance_m": 0.0, "detected_frac": 0.004}) == ["Barely seen in this clip"]
 
 
 def test_shot_summary_counts_found_shots_and_never_invents_a_type():
@@ -70,6 +75,8 @@ def test_report_says_found_shots_and_what_is_usually_missed():
     assert "Near player" in said and "Far player" in said
     assert "58%" in said  # the share of shots the pipeline finds on the test matches
     assert "0.51 m" in said and "0.85 m" in said  # typical position errors, near and far
+    assert "too far back" in said  # the far player's error leans one way
+    assert "wrong" in said  # shot types and who hit it can be wrong too
     assert {"serve", "net", "smash"} <= set(texts(fig))
 
 

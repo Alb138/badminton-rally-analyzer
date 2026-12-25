@@ -28,6 +28,16 @@ def test_pipeline_writes_all_outputs(tmp_path):
     assert out.report_path.name == "report.png" and out.report_path.read_bytes().startswith(b"\x89PNG")
 
 
+def test_a_report_failure_does_not_lose_the_video(tmp_path, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("drawing failed")
+
+    monkeypatch.setattr(pipeline, "draw_report", broken)
+    with pytest.raises(RuntimeError, match="drawing failed"):
+        run(tmp_path, FakeTracker())
+    assert (tmp_path / "out dir" / "annotated.mp4").exists()
+
+
 def test_tracker_output_longer_than_video_is_clipped(tmp_path):
     out = run(tmp_path, FakeTracker(n=70))
     assert len(pd.read_parquet(out.frames_path)) == 60

@@ -112,8 +112,8 @@ def run_pipeline(
     shots.to_parquet(outputs.shots_path, index=False)
     stats = rally_stats(frames, shots, fps)
     outputs.stats_path.write_text(json.dumps(stats, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    draw_report(frames, shots, stats, outputs.report_path)
     render_video(video_path, frames, shots, outputs.video_path, cfg.render)
+    draw_report(frames, shots, stats, outputs.report_path)
     return outputs
 
 

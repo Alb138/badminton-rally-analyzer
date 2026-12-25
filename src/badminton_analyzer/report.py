@@ -19,6 +19,7 @@ from badminton_analyzer.court import COURT_LENGTH_M, COURT_WIDTH_M, NET_Y_M
 from badminton_analyzer.schema import PLAYER_IDS
 
 LOW_COVERAGE = 0.9  # seen in fewer frames than this: distance only counts movement between seen frames
+BARELY_SEEN = 0.1  # below this a distance would mean nothing
 CELL_M = 0.5  # about the typical position error, so finer cells would show noise
 # Shares of labelled hits found on the ShuttleSet test matches: docs/results/hits.md.
 HITS_FOUND = {"all": 0.58, "near": 0.70, "far": 0.49}
@@ -37,8 +38,10 @@ def player_lines(player: dict) -> list[str]:
     seen = player["detected_frac"]
     if not seen:
         return ["Not seen in this clip"]
+    if seen < BARELY_SEEN:
+        return ["Barely seen in this clip"]
     doubt = ", probably too low" if seen < LOW_COVERAGE else ""
-    return [f"{player['distance_m']:.1f} m covered{doubt}", f"Seen in {seen:.0%} of frames"]
+    return [f"About {player['distance_m']:.0f} m covered{doubt}", f"Seen in {seen:.0%} of frames"]
 
 
 def shot_summary(counts: dict[str, int]) -> str:
@@ -113,7 +116,8 @@ def _draw_timeline(ax, shots: list[dict], duration: float, axis_width_in: float)
                 va="center", fontsize=9, color=TEXT)
         top = base + 0.95 + 0.3 * max(levels, default=0)
     if not shots:
-        ax.text(0.5, 0.5, "No shots found", transform=ax.transAxes, ha="center", va="center", color=TEXT_2)
+        ax.text(0.5, 0.45, "No shots found", transform=ax.get_yaxis_transform(), ha="center", va="center",
+                color=TEXT_2)  # between the two players' lines
     ax.set_xlim(0, duration)
     ax.set_ylim(-0.3, top)
     ax.set_yticks([])
@@ -126,7 +130,7 @@ def _draw_timeline(ax, shots: list[dict], duration: float, axis_width_in: float)
 def build_figure(frames: pd.DataFrame, shots: pd.DataFrame, stats: dict) -> Figure:
     fig = Figure(figsize=(8, 8.6), facecolor=SURFACE)  # not pyplot: the app draws from worker threads
     near, far = fig.add_axes([0.06, 0.40, 0.42, 0.47]), fig.add_axes([0.52, 0.40, 0.42, 0.47])
-    line = fig.add_axes([0.09, 0.13, 0.87, 0.16])
+    line = fig.add_axes([0.09, 0.145, 0.87, 0.15])
     duration = stats["duration_s"] or 0.0
     found = f"{stats['n_shots']} shot{'' if stats['n_shots'] == 1 else 's'} found"
     fig.text(0.06, 0.955, "Rally report", fontsize=16, fontweight="bold", color=TEXT)
@@ -141,10 +145,12 @@ def build_figure(frames: pd.DataFrame, shots: pd.DataFrame, stats: dict) -> Figu
     _draw_timeline(line, stats["shots"], duration or 1.0, 0.87 * 8)
     note = (f"Shots found: {shot_summary(stats['shot_counts'])}. On professional test matches the pipeline finds "
             f"{HITS_FOUND['all']:.0%} of shots ({HITS_FOUND['near']:.0%} of the near player's, "
-            f"{HITS_FOUND['far']:.0%} of the far player's), so this rally probably had more. Positions are "
-            f"typically off by {POSITION_ERROR_M['near']:.2f} m for the near player and "
-            f"{POSITION_ERROR_M['far']:.2f} m for the far one.")
-    fig.text(0.06, 0.07, textwrap.fill(note, 118), fontsize=8.5, color=TEXT_2, va="top")
+            f"{HITS_FOUND['far']:.0%} of the far player's), so this rally probably had more, and some "
+            f"shot types and hitters may be wrong. On the same matches, positions are typically "
+            f"{POSITION_ERROR_M['near']:.2f} m from hand labels for the near player and "
+            f"{POSITION_ERROR_M['far']:.2f} m for the far one, who tends to be drawn too far back. "
+            f"Distances are estimates.")
+    fig.text(0.06, 0.085, textwrap.fill(note, 118), fontsize=8.5, color=TEXT_2, va="top")
     return fig
 
 
