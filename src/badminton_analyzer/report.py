@@ -24,7 +24,7 @@ CELL_M = 0.5  # about the typical position error, so finer cells would show nois
 # Shares of labelled hits found on the ShuttleSet test matches: docs/results/hits.md.
 HITS_FOUND = {"all": 0.58, "near": 0.70, "far": 0.49}
 # Median distance between found and labelled positions on the same matches: docs/results/positions.md.
-POSITION_ERROR_M = {"near": 0.51, "far": 0.85}
+POSITION_ERROR_M = {"near": 0.49, "far": 0.84}
 # Orange and blue, as in the annotated video, in the shades 4a's palette check passed on white.
 PLAYER_COLOUR = {"near": ENDING_COLOURS["out"], "far": ENDING_COLOURS["winner"]}
 TIME_SPENT = {"near": LinearSegmentedColormap.from_list(

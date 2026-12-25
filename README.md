@@ -19,10 +19,10 @@ Positions were checked against ShuttleSet's hand labels at 4,808 hits in 6 held-
 
 | Player | Found | Median error when found | Found and within 1 m |
 | --- | --- | --- | --- |
-| Near | 100.0% | 0.51 m | 91.8% |
-| Far | 83.4% | 0.85 m | 54.8% |
+| Near | 100.0% | 0.49 m | 92.8% |
+| Far | 99.1% | 0.84 m | 67.3% |
 
-The far player is the weak spot. They are missed more often close to the net and at the back line, and they are typically placed 0.76 m further from the camera than the label. Part of that gap is a difference in definition: the labels usually mark one foot, the pipeline the midpoint between the ankles. Details: [`docs/results/positions.md`](docs/results/positions.md).
+The far player is found as reliably as the near one but placed less exactly, typically 0.75 m further from the camera than the label. Part of that gap is a difference in definition: the labels usually mark one foot, the pipeline the midpoint between the ankles. Details: [`docs/results/positions.md`](docs/results/positions.md).
 
 ## Shuttle tracking results
 
