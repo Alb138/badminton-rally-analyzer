@@ -49,3 +49,21 @@ def iter_frames(path: Path) -> Iterator[np.ndarray]:
             yield frame
     finally:
         cap.release()
+
+
+def read_frames(path: Path, wanted) -> dict[int, np.ndarray]:
+    """Only the wanted frames, by index, in one forward pass; indices past the end are left out."""
+    wanted = {int(i) for i in wanted if i >= 0}
+    cap = _open(path)
+    out: dict[int, np.ndarray] = {}
+    try:
+        for i in range(max(wanted, default=-1) + 1):
+            if not cap.grab():
+                break
+            if i in wanted:  # decoding to an image is the slow part, so only wanted frames get it
+                ok, frame = cap.retrieve()
+                if ok:
+                    out[i] = frame
+    finally:
+        cap.release()
+    return out

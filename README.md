@@ -1,13 +1,28 @@
 # Badminton Rally Analyzer
 
-Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus rally stats like rally length, shot counts and distance covered. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and a pose-based model against a video-based model for recognizing shots.
+Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus a one-page report on how each player moved and which shots were found. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and a pose-based model against a video-based model for recognizing shots.
 
-**Status:** Phase 3 done; Phase 4 (analytics) in progress.
+**Status:** Phase 4 (analytics) done; next is Phase 5, publishing the app.
 - The pipeline tracks the shuttle with this project's own TrackNet-style model, which won the tracking comparison below.
 - Players come from YOLOv8-pose.
 - Each hit gets one of 8 shot types from a video model, which won the shot recognition comparison below.
 
 Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-11-15-badminton-analyzer-design.md).
+
+## The rally report
+
+![Rally report for one 13-second rally](docs/results/rally_report_example.png)
+
+This one is from a test match the shuttle tracker never trained on. The report leads with movement because player positions are the more reliable part. It only ever counts shots as "found", since the pipeline misses about 4 in 10 (see hit detection below), and it warns when a player was missed so often that the distance is probably too low. Distances are estimates: there are no labels to check them against frame by frame.
+
+Positions were checked against ShuttleSet's hand labels at 4,808 hits in 6 held-out matches:
+
+| Player | Found | Median error when found | Found and within 1 m |
+| --- | --- | --- | --- |
+| Near | 100.0% | 0.51 m | 91.8% |
+| Far | 83.4% | 0.85 m | 54.8% |
+
+The far player is the weak spot. They are missed more often close to the net and at the back line, and they are typically placed 0.76 m further from the camera than the label. Part of that gap is a difference in definition: the labels usually mark one foot, the pipeline the midpoint between the ankles. Details: [`docs/results/positions.md`](docs/results/positions.md).
 
 ## Shuttle tracking results
 
@@ -82,7 +97,7 @@ rally.mp4
   │   (4 clicked corners)
   ├─ hit detection ──────────► hit frames (shuttle direction change next to a player)
   ├─ shot classifier ────────► shot type per hit
-  ├─ stats ──────────────────► rally summary (JSON)
+  ├─ stats ──────────────────► rally summary (JSON) and report.png
   └─ renderer ───────────────► annotated.mp4
 ```
 
@@ -130,7 +145,7 @@ uv run python scripts/calibrate_court.py rally.mp4 --out cal.json --frame 100
 uv run badminton-analyze rally.mp4 --calib cal.json --out outputs/rally
 ```
 
-Outputs: `annotated.mp4`, `stats.json`, `frames.parquet`, `shots.parquet`.
+Outputs: `annotated.mp4`, `report.png`, `stats.json`, `frames.parquet`, `shots.parquet`.
 
 Or use the local app (upload, pick a calibration frame, click the corners, Analyze):
 

@@ -19,7 +19,7 @@ from matplotlib.ticker import MultipleLocator, PercentFormatter  # noqa: E402
 
 from badminton_analyzer.analytics.tables import ENDINGS  # noqa: E402
 from badminton_analyzer.court import (  # noqa: E402
-    COURT_WIDTH_M, NET_Y_M, SHORT_SERVICE_FROM_NET_M, SINGLES_WIDTH_M,
+    COURT_LENGTH_M, COURT_WIDTH_M, NET_Y_M, SHORT_SERVICE_FROM_NET_M, SINGLES_WIDTH_M,
 )
 from badminton_analyzer.data.shuttleset import MERGED_CLASSES  # noqa: E402
 
@@ -236,20 +236,26 @@ def plot_shot_mix(df: pd.DataFrame, out: Path) -> Path:
     return _save(fig, out)
 
 
-def draw_half_court(ax) -> None:
-    """The receiving half seen by the hitter: far back boundary at the top, the net at the bottom."""
+def draw_half_court(ax, near: bool = False) -> None:
+    """One half of the court as the video shows it. Far half: back boundary at the top, the net at the bottom.
+
+    With `near`, the near half instead: the net at the top, the back boundary at the bottom.
+    """
+    def y(from_back: float) -> float:
+        return COURT_LENGTH_M - from_back if near else from_back
+
     side = (COURT_WIDTH_M - SINGLES_WIDTH_M) / 2
     short_service = NET_Y_M - SHORT_SERVICE_FROM_NET_M
     line = {"color": TEXT_2, "linewidth": 1}
-    ax.plot([0, COURT_WIDTH_M, COURT_WIDTH_M, 0, 0], [0, 0, NET_Y_M, NET_Y_M, 0], **line)
+    ax.plot([0, COURT_WIDTH_M, COURT_WIDTH_M, 0, 0], [y(0), y(0), y(NET_Y_M), y(NET_Y_M), y(0)], **line)
     for x in (side, COURT_WIDTH_M - side):
-        ax.plot([x, x], [0, NET_Y_M], **line)
-    for y in (DOUBLES_LONG_SERVICE_M, short_service):
-        ax.plot([0, COURT_WIDTH_M], [y, y], **line)
-    ax.plot([COURT_WIDTH_M / 2, COURT_WIDTH_M / 2], [0, short_service], **line)
-    ax.plot([-0.2, COURT_WIDTH_M + 0.2], [NET_Y_M, NET_Y_M], color=TEXT, linewidth=2.5)
-    ax.annotate("net", (COURT_WIDTH_M / 2, NET_Y_M), xytext=(0, -11), textcoords="offset points", ha="center",
-                fontsize=8, color=TEXT_2)
+        ax.plot([x, x], [y(0), y(NET_Y_M)], **line)
+    for back in (DOUBLES_LONG_SERVICE_M, short_service):
+        ax.plot([0, COURT_WIDTH_M], [y(back), y(back)], **line)
+    ax.plot([COURT_WIDTH_M / 2, COURT_WIDTH_M / 2], [y(0), y(short_service)], **line)
+    ax.plot([-0.2, COURT_WIDTH_M + 0.2], [y(NET_Y_M), y(NET_Y_M)], color=TEXT, linewidth=2.5)
+    ax.annotate("net", (COURT_WIDTH_M / 2, y(NET_Y_M)), xytext=(0, 4 if near else -11), textcoords="offset points",
+                ha="center", fontsize=8, color=TEXT_2)
 
 
 @_or_no_data
