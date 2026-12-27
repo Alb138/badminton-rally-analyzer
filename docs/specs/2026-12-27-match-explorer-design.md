@@ -2,16 +2,17 @@
 
 **Why.** The project shows computer vision well, but its match analysis is only a page of fixed charts. An interactive page over the same data shows the analysis side, which is what data analyst internships ask for.
 
-**What.** A Streamlit page over ShuttleSet's hand labels: 44 professional singles matches, 36,483 strokes, 27 players. The video demo stays on Hugging Face, because it needs a GPU.
+**What.** A Streamlit page over ShuttleSet's hand labels: 44 professional singles matches, 36,483 strokes, 27 players. The video demo keeps running on Hugging Face, because it needs a GPU; the explorer's last tab shows that page.
 
 ## The page
 
-Men's or women's singles and a player are picked at the top (Streamlit hides a side panel on phones). Four tabs:
+Men's or women's singles and a player are picked at the top (Streamlit hides a side panel on phones). Five tabs:
 
 1. **Player:** where their shots land, which shots they play after the serve, how their rallies end.
 2. **Compare two players:** the same three, side by side, each difference with a verdict.
 3. **One match:** the score point by point in each set, and each player's winners and errors.
 4. **Main findings:** the answers from `docs/results/shuttleset_analysis.md`, with its charts and a link to it.
+5. **Analyze a video:** the Hugging Face page in a frame, loaded when the tab is first opened and kept after that. Visitors who aren't logged in get a few free runs there, so the tab also links to the full page.
 
 ## Rules
 
@@ -30,7 +31,7 @@ Men's or women's singles and a player are picked at the top (Streamlit hides a s
 
 ## Not included
 
-Video processing, the pipeline's own detections (they miss 40% of hits), accounts, and data entry.
+Video processing on Streamlit's servers, the pipeline's own detections (they miss 40% of hits), accounts, and data entry.
 
 ## Parts
 

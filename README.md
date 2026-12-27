@@ -91,7 +91,7 @@ ShuttleSet's hand labels of 44 professional matches (36,483 strokes in 3,683 ral
 
 Questions, charts, data checks and limits: [`docs/results/shuttleset_analysis.md`](docs/results/shuttleset_analysis.md).
 
-To look at single players and matches, run the match explorer. It needs no videos, model weights or GPU:
+To look at single players and matches, run the match explorer. It needs no videos, model weights or GPU; its last tab shows the public video page:
 
 ```bash
 uv run streamlit run dashboard/app.py

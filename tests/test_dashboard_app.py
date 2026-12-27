@@ -20,7 +20,7 @@ def text(at) -> str:
 
 
 def test_the_page_opens_with_a_player_and_says_where_the_data_is_from(page):
-    assert [t.label for t in page.tabs] == ["Player", "Compare two players", "One match", "Main findings"]
+    assert [t.label for t in page.tabs] == ["Player", "Compare two players", "One match", "Main findings", "Analyze a video"]
     said = text(page)
     assert "11 matches" in said and "ShuttleSet" in said and "unforced" in said
 
@@ -58,3 +58,15 @@ def test_every_match_of_a_player_opens(page):
         assert not page.exception, match
     page.selectbox(key="match").select(next(m for m in matches if "Indonesia Masters 2020 semi-final" in m)).run()
     assert "last point" in text(page)  # its labels stop before the match is over
+
+
+def test_the_video_page_loads_when_its_tab_is_opened_and_then_stays(page):
+    def frames():
+        return [f.proto.src for f in page.get("iframe")]
+    assert frames() == []  # nobody waits for it, or wakes it, just by opening the explorer
+    page.session_state["tab"] = "Analyze a video"
+    page.run()
+    assert not page.exception and frames() == ["https://alb138-badminton-rally-analyzer.hf.space"]
+    page.session_state["tab"] = "Player"
+    page.run()
+    assert len(frames()) == 1  # a result isn't lost by looking at another tab

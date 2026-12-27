@@ -21,6 +21,7 @@ from badminton_analyzer.analytics.style import EVENT_NAMES  # noqa: E402
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
 ANALYSIS = f"{REPO}/blob/main/docs/results/shuttleset_analysis.md"
 VIDEO_DEMO = "https://huggingface.co/spaces/Alb138/badminton-rally-analyzer"
+VIDEO_FRAME = "https://alb138-badminton-rally-analyzer.hf.space"  # the same page without Hugging Face's header
 SHUTTLESET = "https://github.com/wywyWang/CoachAI-Projects"
 CHARTS = ROOT / "docs" / "results" / "shuttleset_analysis"
 PROFILES = (("shot", "Shots they play", "Share of their shots after the serve."),
@@ -146,9 +147,20 @@ def findings_tab() -> None:
         st.image(CHARTS / picture, width=720)
 
 
+def video_tab(opened: bool) -> None:
+    st.markdown("Upload a clip of one singles rally and get it back with the shuttle, both players and each shot marked, "
+                "plus a short report. Or look at one of the finished examples.")
+    st.caption(f"It runs on Hugging Face's shared graphics cards, which give each visitor a few free runs. If yours are used up, "
+               f"log in on the [full page]({VIDEO_DEMO}).")
+    if opened:
+        st.session_state["video_opened"] = True
+    if st.session_state.get("video_opened"):  # it stays loaded, so a result survives a look at another tab
+        st.iframe(VIDEO_FRAME, height=1100)
+
+
 st.title("Badminton match explorer")
-st.markdown(f"{views.INTRO} [ShuttleSet]({SHUTTLESET}). Part of the [badminton rally analyzer]({REPO}), which can also "
-            f"[analyze a video of a rally]({VIDEO_DEMO}).")
+st.markdown(f"{views.INTRO} [ShuttleSet]({SHUTTLESET}). Part of the [badminton rally analyzer]({REPO}). To "
+            "analyze a rally of your own, open the last tab, **Analyze a video**.")
 first, second = st.columns([1, 2])
 with first:
     event = st.radio("Event", list(EVENT_NAMES.values()), horizontal=True, key="event")
@@ -156,7 +168,7 @@ counts = views.players(data().matches, next(k for k, v in EVENT_NAMES.items() if
 with second:
     player = pick_player("Player", counts, "player")
 
-tabs = st.tabs(["Player", "Compare two players", "One match", "Main findings"])
+tabs = st.tabs(["Player", "Compare two players", "One match", "Main findings", "Analyze a video"], key="tab", on_change="rerun")
 with tabs[0]:
     player_tab(player, counts[player])
 with tabs[1]:
@@ -165,6 +177,8 @@ with tabs[2]:
     match_tab(player)
 with tabs[3]:
     findings_tab()
+with tabs[4]:
+    video_tab(tabs[4].open)
 
 st.divider()
 st.caption("An \"error\" here is any shot that went out, into the net or short of it. The labels don't say whether a good attack "
