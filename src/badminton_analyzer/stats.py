@@ -17,10 +17,12 @@ def _num(value) -> float | None:
     return None if math.isnan(value) else value
 
 
-def _distance_m(frames: pd.DataFrame, pid: str, fps: float, max_speed_mps: float) -> float:
+def running_distance(frames: pd.DataFrame, pid: str, fps: float, max_speed_mps: float = 10.0) -> np.ndarray:
+    """Metres covered up to each frame of the rally."""
     det = frames[frames[f"{pid}_detected"]]
+    steps = np.zeros(len(frames))
     if len(det) < 2 or not fps:
-        return 0.0
+        return steps
     raw = det[[f"{pid}_court_x", f"{pid}_court_y"]]
     window = max(1, round(SMOOTH_S * fps))
     # Median-filter only full windows; partial windows at the ends would shrink real movement.
@@ -28,7 +30,7 @@ def _distance_m(frames: pd.DataFrame, pid: str, fps: float, max_speed_mps: float
     frame_no = det["frame"].to_numpy()
     k = max(1, round(SAMPLE_S * fps))
     max_step = max_speed_mps * k / fps  # anything longer is a detection jump, not movement
-    total, last = 0.0, 0
+    last = 0
     for i in range(1, len(frame_no)):
         gap = frame_no[i] - frame_no[last]
         if gap < k:
@@ -36,9 +38,9 @@ def _distance_m(frames: pd.DataFrame, pid: str, fps: float, max_speed_mps: float
         if gap == k:  # no missed frames in between
             step = float(np.linalg.norm(xy[i] - xy[last]))
             if np.isfinite(step) and step <= max_step:
-                total += step
+                steps[frame_no[i]] = step
         last = i
-    return total
+    return np.cumsum(steps)
 
 
 def rally_stats(frames: pd.DataFrame, shots: pd.DataFrame, fps: float, max_speed_mps: float = 10.0) -> dict:
@@ -63,7 +65,7 @@ def rally_stats(frames: pd.DataFrame, shots: pd.DataFrame, fps: float, max_speed
         ],
         "players": {
             pid: {
-                "distance_m": round(_distance_m(frames, pid, fps, max_speed_mps), 3),
+                "distance_m": round(float(running_distance(frames, pid, fps, max_speed_mps)[-1]) if n_frames else 0.0, 3),
                 "detected_frac": round(float(frames[f"{pid}_detected"].mean()) if n_frames else 0.0, 3),
             }
             for pid in PLAYER_IDS

@@ -1,0 +1,37 @@
+<div class="view">
+  <div class="rallies" role="group" aria-label="Rally"></div>
+  <div class="stage">
+    <div class="screen">
+      <video muted playsinline preload="auto"></video>
+      <canvas aria-hidden="true"></canvas>
+    </div>
+    <div class="mat">
+      <svg class="court" viewBox="-0.9 -2.3 7.9 17.4" role="img" aria-label="The court from above, with both players"></svg>
+      <div class="ends">
+        <div class="end far">
+          <div class="who"><i></i>Far player</div>
+          <div class="metres"><b>0</b> m covered</div>
+          <div class="found"></div>
+        </div>
+        <div class="last" aria-live="off"><span></span><b></b></div>
+        <div class="end near">
+          <div class="who"><i></i>Near player</div>
+          <div class="metres"><b>0</b> m covered</div>
+          <div class="found"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="deck">
+    <button class="play" type="button">Play</button>
+    <div class="track">
+      <div class="lane far"><span>Far</span><div></div></div>
+      <div class="lane near"><span>Near</span><div></div></div>
+      <input type="range" min="0" value="0" step="1" aria-label="Position in the rally">
+    </div>
+    <div class="options">
+      <label><input type="checkbox" class="slow"> Slow motion</label>
+      <label><input type="checkbox" class="drawing" checked> Show what it sees</label>
+    </div>
+  </div>
+</div>

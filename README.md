@@ -91,7 +91,7 @@ ShuttleSet's hand labels of 44 professional matches (36,483 strokes in 3,683 ral
 
 Questions, charts, data checks and limits: [`docs/results/shuttleset_analysis.md`](docs/results/shuttleset_analysis.md).
 
-To look at single players and matches, run the match explorer. It needs no videos, model weights or GPU; its last tab shows the public video page:
+The public page opens on a rally video with its analysis beside it, and has these players and matches to explore on a second page. To run it (no model weights or GPU needed):
 
 ```bash
 uv run streamlit run dashboard/app.py
@@ -173,13 +173,14 @@ To regenerate the ShuttleSet analysis page and its charts (needs only the labels
 
 ```bash
 uv run python scripts/shuttleset_analysis.py
-uv run python scripts/build_dashboard_data.py   # the match explorer's tables
+uv run python scripts/build_dashboard_data.py   # the tables behind the public page's "Pro players"
 ```
 
 To rebuild the public page's examples and the GIF above, and to publish the page and the weights under your own account:
 
 ```bash
 uv run python scripts/make_examples.py
+uv run python scripts/build_dashboard_rallies.py            # the same rallies for the page in dashboard/
 uv run python scripts/publish.py weights --user YOUR_NAME   # after `uv run hf auth login`
 uv run python scripts/publish.py space --user YOUR_NAME     # downloads the weights when it starts, so publish them first
 ```
@@ -201,4 +202,4 @@ uv run pytest
 
 ## License
 
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), matching the AGPL-3.0 licence of Ultralytics YOLOv8, which it depends on. The datasets keep their own terms and are not redistributed here, with two exceptions: three short example rallies from the NYCU test matches, shown with credit in the demo GIF and on the public page, and the match explorer's tables in `dashboard/data`, which are derived from ShuttleSet's labels and come with its [MIT licence](dashboard/data/LICENSE-ShuttleSet.txt).
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), matching the AGPL-3.0 licence of Ultralytics YOLOv8, which it depends on. The datasets keep their own terms and are not redistributed here, with two exceptions: three short example rallies from the NYCU test matches, shown with credit in the demo GIF and on the public pages (`dashboard/static/rallies`), and the tables in `dashboard/data`, which are derived from ShuttleSet's labels and come with its [MIT licence](dashboard/data/LICENSE-ShuttleSet.txt).

@@ -1,15 +1,18 @@
-"""The match explorer opened by Streamlit's own test runner, without a browser."""
+"""The public page opened by Streamlit's own test runner, without a browser."""
+import json
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
-APP = str(Path(__file__).resolve().parents[1] / "dashboard" / "app.py")
+from badminton_analyzer.video_io import count_frames
+
+DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard"
 
 
 @pytest.fixture
 def page():
-    at = AppTest.from_file(APP, default_timeout=60).run()
+    at = AppTest.from_file(str(DASHBOARD / "players_page.py"), default_timeout=60).run()
     assert not at.exception
     return at
 
@@ -20,7 +23,7 @@ def text(at) -> str:
 
 
 def test_the_page_opens_with_a_player_and_says_where_the_data_is_from(page):
-    assert [t.label for t in page.tabs] == ["Player", "Compare two players", "One match", "Main findings", "Analyze a video"]
+    assert [t.label for t in page.tabs] == ["Player", "Compare two players", "One match", "Main findings"]
     said = text(page)
     assert "11 matches" in said and "ShuttleSet" in said and "unforced" in said
 
@@ -60,13 +63,25 @@ def test_every_match_of_a_player_opens(page):
     assert "last point" in text(page)  # its labels stop before the match is over
 
 
-def test_the_video_page_loads_when_its_tab_is_opened_and_then_stays(page):
-    def frames():
-        return [f.proto.src for f in page.get("iframe")]
-    assert frames() == []  # nobody waits for it, or wakes it, just by opening the explorer
-    page.session_state["tab"] = "Analyze a video"
-    page.run()
-    assert not page.exception and frames() == ["https://alb138-badminton-rally-analyzer.hf.space"]
-    page.session_state["tab"] = "Player"
-    page.run()
-    assert len(frames()) == 1  # a result isn't lost by looking at another tab
+def test_the_site_opens_on_the_rally_video():
+    at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60).run()
+    assert not at.exception and at.title[0].value == "Badminton rally analyzer"
+    assert [link.proto.page for link in at.get("page_link")] == ["players"]  # phones hide the menu at the top
+
+
+def test_the_upload_page_loads_only_when_asked_for():
+    at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60).run()
+    assert not at.exception and not at.get("iframe")
+    at.button[0].click().run()
+    assert [f.proto.src for f in at.get("iframe")] == ["https://alb138-badminton-rally-analyzer.hf.space"]
+
+
+def test_every_example_rally_is_complete():
+    folder = DASHBOARD / "static" / "rallies"
+    listed = json.loads((folder / "rallies.json").read_text(encoding="utf-8"))
+    assert len(listed) == 3
+    for r in listed:
+        data = json.loads((folder / f"{r['id']}.json").read_text(encoding="utf-8"))
+        for p in data["players"].values():
+            assert {len(p[k]) for k in ("court", "joints", "head", "distance")} == {data["frames"]} == {len(data["shuttle"])}
+        assert count_frames(folder / f"{r['id']}.mp4", 10**6) == data["frames"] and (folder / f"{r['id']}.jpg").is_file()
