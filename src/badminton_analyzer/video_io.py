@@ -19,7 +19,7 @@ def _open(path: Path) -> cv2.VideoCapture:
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"video not found: {path}")
-    cap = cv2.VideoCapture(str(path))
+    cap = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG)  # on Windows, the fallback can hang on a file without pictures
     if not cap.isOpened():
         raise ValueError(f"OpenCV cannot open video: {path}")
     return cap
@@ -49,6 +49,18 @@ def iter_frames(path: Path) -> Iterator[np.ndarray]:
             yield frame
     finally:
         cap.release()
+
+
+def count_frames(path: Path, stop_at: int) -> int:
+    """Frames that can really be read, counting no further than ``stop_at``. Containers can misstate their length."""
+    cap = _open(path)
+    n = 0
+    try:
+        while n < stop_at and cap.grab():
+            n += 1
+    finally:
+        cap.release()
+    return n
 
 
 def read_frames(path: Path, wanted) -> dict[int, np.ndarray]:

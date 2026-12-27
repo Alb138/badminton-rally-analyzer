@@ -26,12 +26,12 @@ from badminton_analyzer.video_io import iter_frames, read_video_meta
 UNKNOWN = "unknown"
 
 
-def load_shot_model(weights: Path, kind: str, device: torch.device) -> tuple[nn.Module, list[str]]:
+def load_shot_model(weights: Path, kind: str) -> tuple[nn.Module, list[str]]:
     path = Path(weights)
     if not path.is_file():
         raise FileNotFoundError(f"shot model weights not found: {path} (train with scripts/train_shots.py, "
                                 "see docs/training.md, or set shots.kind: unknown in the config)")
-    state = torch.load(path, map_location=device, weights_only=True)  # tensors and plain values only
+    state = torch.load(path, map_location="cpu", weights_only=True)  # tensors and plain values only
     if state.get("model_kind") != kind:
         raise ValueError(f"{path} holds a {state.get('model_kind')} model, not {kind}")
     classes = list(state.get("classes", MERGED_CLASSES))
@@ -60,7 +60,7 @@ class _WindowClassifier:
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
         self.classes = list(MERGED_CLASSES)
         if model is None:
-            model, self.classes = load_shot_model(weights, self.kind, self.device)
+            model, self.classes = load_shot_model(weights, self.kind)
         self.model = model.to(self.device).eval()
         self.batch_size = batch_size
 

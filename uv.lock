@@ -62,6 +62,7 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "pytest" },
+    { name = "spaces" },
 ]
 tracknetv3 = [
     { name = "parse" },
@@ -82,9 +83,10 @@ requires-dist = [
     { name = "pycocotools", marker = "extra == 'tracknetv3'", specifier = ">=2.0.11" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "spaces", marker = "extra == 'dev'", specifier = "==0.52.1" },
     { name = "torch", specifier = ">=2.5", index = "https://download.pytorch.org/whl/cu128" },
     { name = "torchvision", specifier = ">=0.20", index = "https://download.pytorch.org/whl/cu128" },
-    { name = "ultralytics", specifier = ">=8.3" },
+    { name = "ultralytics", specifier = ">=8.4.213" },
     { name = "yt-dlp" },
 ]
 provides-extras = ["dev", "tracknetv3"]
@@ -1266,6 +1268,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/58/15/8b3609fd3830ef7b27b655beb4b4e9c62313a4e8da8c676e142cc210d58e/shellingham-1.5.4.tar.gz", hash = "sha256:8dbca0739d487e5bd35ab3ca4b36e11c4078f3a234bfce294b0a0291363404de", size = 10310, upload-time = "2023-10-24T04:13:40.426Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl", hash = "sha256:7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686", size = 9755, upload-time = "2023-10-24T04:13:38.866Z" },
+]
+
+[[package]]
+name = "spaces"
+version = "0.52.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "packaging" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d4/ce/dedc9e624ef4c65a05d6f75858278a45f66f7d88199f6dbe883f68484ad3/spaces-0.52.1.tar.gz", hash = "sha256:c5d6644e2a902838be0dd8798966439e448bc507568c39f3bb1c1bd20ffe6a78", size = 92069, upload-time = "2026-11-16T15:13:43.873Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ed/a5/04979811ad79457a9469369acd69703fdd45017ebac6c34a87e3db99492e/spaces-0.52.1-py3-none-any.whl", hash = "sha256:ac9b44091784c8d16dccc83f06ed2ecf8e9cab03580fc0760ed6e38dae6735c4", size = 116584, upload-time = "2026-11-16T15:13:45.088Z" },
 ]
 
 [[package]]

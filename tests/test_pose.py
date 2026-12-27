@@ -1,8 +1,11 @@
 import numpy as np
 
 from badminton_analyzer.court import calibrate
-from badminton_analyzer.pose import PersonDetection, assign_players, extract_players, foot_point
-from tests.helpers import CLICKS_160, CLICKS_720, make_video
+from badminton_analyzer.pipeline import load_pipeline_config
+from badminton_analyzer.pose import (
+    PersonDetection, YoloPoseEstimator, assign_players, extract_players, foot_point,
+)
+from tests.helpers import CLICKS_160, CLICKS_720, CONFIG, make_video
 
 CAL = calibrate(CLICKS_720)
 
@@ -36,9 +39,44 @@ def test_foot_point_falls_back_to_bbox_bottom():
 
 def test_extract_players_fills_every_frame(tmp_path):
     class NearOnly:
-        def detect(self, frame):
-            return [det((80, 86), .9)]
+        sizes = []
+
+        def detect_batch(self, frames):
+            self.sizes.append(len(frames))
+            return [[det((80, 86), .9)] for _ in frames]
 
     df = extract_players(make_video(tmp_path / "v.mp4", n_frames=10), NearOnly(), calibrate(CLICKS_160), 0.75, 2.0)
     assert len(df) == 10 and df["near_detected"].all() and not df["far_detected"].any()
     assert df["far_court_x"].isna().all() and (df["near_court_y"] > 6.70).all()
+    assert NearOnly.sizes == [8, 2]  # in batches: much faster on a GPU, and every frame once
+
+
+def test_extract_players_on_an_empty_batch_edge(tmp_path):
+    class Nobody:
+        def detect_batch(self, frames):
+            return [[] for _ in frames]
+
+    df = extract_players(make_video(tmp_path / "v.mp4", n_frames=8), Nobody(), calibrate(CLICKS_160), 0.75, 2.0)
+    assert len(df) == 8 and not df["near_detected"].any()
+
+
+def test_the_pipeline_looks_for_players_at_full_size_and_stroke_extraction_does_not(monkeypatch):
+    # At the default 640 px the far player is often too small to find. The shot models were trained on crops
+    # extracted at 640, so the default has to stay.
+    import ultralytics
+
+    asked = []
+
+    class FakeYolo:
+        def __init__(self, weights):
+            pass
+
+        def predict(self, frames, **kwargs):
+            asked.append(kwargs)
+            return []
+
+    monkeypatch.setattr(ultralytics, "YOLO", FakeYolo)
+    frame = np.zeros((90, 160, 3), np.uint8)
+    YoloPoseEstimator.from_config(load_pipeline_config(CONFIG).pose).detect_batch([frame])
+    YoloPoseEstimator("w.pt").detect_batch([frame])
+    assert [a["imgsz"] for a in asked] == [1280, 640]

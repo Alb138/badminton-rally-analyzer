@@ -9,9 +9,10 @@
     "past_end": 0
   },
   "date": "2026-12-25",
-  "commit": "155a6ec",
+  "commit": "518b286",
   "pose_weights": "yolov8m-pose.pt",
   "conf": 0.3,
+  "imgsz": 1280,
   "side_margin_m": 0.75,
   "end_margin_m": 2.0
 }

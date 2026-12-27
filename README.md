@@ -1,10 +1,14 @@
 # Badminton Rally Analyzer
 
+![A rally with the shuttle, both players and the shots marked](docs/demo.gif)
+
+**[Try it in your browser](https://huggingface.co/spaces/Alb138/badminton-rally-analyzer)** · [Read the short write-up](docs/writeup.md) · [Get the trained models](https://huggingface.co/Alb138/badminton-rally-analyzer)
+
 Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus a one-page report on how each player moved and which shots were found. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and a pose-based model against a video-based model for recognizing shots.
 
-**Status:** Phase 4 (analytics) done; next is Phase 5, publishing the app.
+How it works:
 - The pipeline tracks the shuttle with this project's own TrackNet-style model, which won the tracking comparison below.
-- Players come from YOLOv8-pose.
+- Players come from YOLOv8-pose, run on frames 1280 pixels wide.
 - Each hit gets one of 8 shot types from a video model, which won the shot recognition comparison below.
 
 Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-11-15-badminton-analyzer-design.md).
@@ -19,10 +23,10 @@ Positions were checked against ShuttleSet's hand labels at 4,808 hits in 6 held-
 
 | Player | Found | Median error when found | Found and within 1 m |
 | --- | --- | --- | --- |
-| Near | 100.0% | 0.51 m | 91.8% |
-| Far | 83.4% | 0.85 m | 54.8% |
+| Near | 100.0% | 0.49 m | 92.8% |
+| Far | 99.1% | 0.84 m | 67.3% |
 
-The far player is the weak spot. They are missed more often close to the net and at the back line, and they are typically placed 0.76 m further from the camera than the label. Part of that gap is a difference in definition: the labels usually mark one foot, the pipeline the midpoint between the ankles. Details: [`docs/results/positions.md`](docs/results/positions.md).
+The far player is found almost as reliably as the near one but placed less exactly, typically 0.75 m further from the camera than the label. Part of that gap is a difference in definition: the labels usually mark one foot, the pipeline the midpoint between the ankles. Details: [`docs/results/positions.md`](docs/results/positions.md).
 
 ## Shuttle tracking results
 
@@ -50,7 +54,7 @@ Full tables, per-match scores, error breakdown and caveats: [`docs/results/track
 
 ## Shot recognition results
 
-Both models classify a hit into 8 shot types (serve, net shot, smash, lob, clear, drive, drop, push/rush), using about 1.3 s of video around the hit. They were trained on ShuttleSet's labelled strokes, cut from the YouTube broadcasts of 40 professional matches (about 30,000 strokes). The models were picked on 6 validation matches and scored once on 6 held-out test matches (4,452 strokes).
+Both models classify a hit into 8 shot types (serve, net shot, smash, lob, clear, drive, drop, push/rush), using about 1.3 s of video around the hit. They use ShuttleSet's labelled strokes, cut from the YouTube broadcasts of 40 professional matches (about 30,000 strokes): 28 matches for training, 6 for picking the models and 6 held-out test matches for the final score (4,452 strokes).
 
 | Model | Test macro-F1 | Test accuracy | Time per hit |
 | --- | --- | --- | --- |
@@ -70,11 +74,11 @@ The pipeline finds hits with a simple rule: a sharp turn in the tracked shuttle 
 
 | Precision | Recall | F1 | Hitter side right |
 | --- | --- | --- | --- |
-| 0.916 | 0.583 | 0.713 | 0.867 |
+| 0.915 | 0.597 | 0.722 | 0.912 |
 
 When it reports a hit there almost always was one, but it misses about 4 in 10. Most misses come from:
-- **The far player:** recall 0.49 against 0.70 for the near player. Far from the camera, the shuttle is small and its turn spans only a few pixels.
-- **Serves and rally-ending shots:** recall 0.40 and 0.43. At the start the shuttle often isn't tracked yet, and at the end there is no turn to see.
+- **The far player:** recall 0.52 against 0.71 for the near player. Far from the camera, the shuttle is small and its turn spans only a few pixels.
+- **Serves and rally-ending shots:** recall 0.40 and 0.44. At the start the shuttle often isn't tracked yet, and at the end there is no turn to see.
 
 A shot the pipeline misses gets no label, and a hit given to the wrong player gets a label for that player's crop. A learned hit detector is the clear next step. Details: [`docs/results/hits.md`](docs/results/hits.md).
 
@@ -111,9 +115,13 @@ Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). PyTorch is installed wit
 uv sync --extra dev --extra tracknetv3
 ```
 
-**Shuttle tracker weights:** the pipeline expects `models/tracknet_best.pt` (about 45 MB, not committed). Train it with [`docs/training.md`](docs/training.md). Or switch `configs/pipeline.yaml` back to the pretrained TrackNetV3 section, which is commented there.
+**Trained weights** (171 MB, from [Hugging Face](https://huggingface.co/Alb138/badminton-rally-analyzer)):
 
-**Shot model weights:** the pipeline expects `models/shot_video_best.pt` (about 125 MB, not committed). Train it with [`docs/training.md`](docs/training.md), or set `shots: {kind: unknown}` in `configs/pipeline.yaml` to label every shot `unknown`.
+```bash
+uv run hf download Alb138/badminton-rally-analyzer tracknet_best.pt shot_video_best.pt --local-dir models
+```
+
+To train them yourself instead, see [`docs/training.md`](docs/training.md). To run without the shot model, set `shots: {kind: unknown}` in `configs/pipeline.yaml`, which labels every shot `unknown`.
 
 **TrackNetV3** (pretrained reference tracker, optional):
 
@@ -147,7 +155,7 @@ uv run badminton-analyze rally.mp4 --calib cal.json --out outputs/rally
 
 Outputs: `annotated.mp4`, `report.png`, `stats.json`, `frames.parquet`, `shots.parquet`.
 
-Or use the local app (upload, pick a calibration frame, click the corners, Analyze):
+Or use the local app (upload, pick a calibration frame, click the corners, Analyze). It has none of the public page's limits:
 
 ```bash
 uv run python -m badminton_analyzer.app
@@ -159,6 +167,14 @@ To regenerate the ShuttleSet analysis page and its charts (needs only the labels
 
 ```bash
 uv run python scripts/shuttleset_analysis.py
+```
+
+To rebuild the public page's examples and the GIF above, and to publish the page and the weights under your own account:
+
+```bash
+uv run python scripts/make_examples.py
+uv run python scripts/publish.py weights --user YOUR_NAME   # after `uv run hf auth login`
+uv run python scripts/publish.py space --user YOUR_NAME     # downloads the weights when it starts, so publish them first
 ```
 
 ## Tests
@@ -178,4 +194,4 @@ uv run pytest
 
 ## License
 
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), matching the AGPL-3.0 licence of Ultralytics YOLOv8, which it depends on. The datasets keep their own terms and are not redistributed here.
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), matching the AGPL-3.0 licence of Ultralytics YOLOv8, which it depends on. The datasets keep their own terms and are not redistributed here, apart from three short example rallies from the NYCU test matches, shown with credit in the demo GIF and on the public page.

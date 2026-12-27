@@ -1,0 +1,16 @@
+# Finished rallies shown on the public page: the first rally of 10 to 15 seconds from each NYCU test match, a rule
+# fixed before looking at any result. None of these matches is in any of this project's training data.
+examples:
+  - id: match1
+    title: Rally 1 (men's singles)
+    video: data/raw/nycu/TrackNetV2/TrackNetV2/Test/match1/video/1_05_03.mp4
+    calibration: configs/calibrations/nycu_test_match1_1_05_03.json
+  - id: match2
+    title: Rally 2 (men's singles)
+    video: data/raw/nycu/TrackNetV2/TrackNetV2/Test/match2/video/1_03_03.mp4
+    calibration: configs/calibrations/nycu_test_match2_1_03_03.json
+  - id: match3
+    title: Rally 3 (women's singles)
+    video: data/raw/nycu/TrackNetV2/TrackNetV2/Test/match3/video/1_06_06.mp4
+    calibration: configs/calibrations/nycu_test_match3_1_06_06.json
+gif: {example: match1, start_s: 4.0, seconds: 6.0, width: 560, fps: 10}

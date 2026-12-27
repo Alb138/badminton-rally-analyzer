@@ -1,6 +1,6 @@
 # How professional singles is won: ShuttleSet's labels
 
-Six questions about professional singles, answered from ShuttleSet's hand labels of 44 matches (2018-2021): who hit each shot, what kind it was, where it landed, and how each rally ended. The labels are used here rather than the pipeline's own detections, which find only 58% of hits ([`hits.md`](hits.md)).
+Six questions about professional singles, answered from ShuttleSet's hand labels of 44 matches (2018-2021): who hit each shot, what kind it was, where it landed, and how each rally ended. The labels are used here rather than the pipeline's own detections, which find only 60% of hits ([`hits.md`](hits.md)).
 
 How to read the numbers: each share comes with a 95% interval from resampling whole matches, since rallies in one match aren't independent. A difference whose interval includes zero is reported as no clear difference. Differences of shares are in percentage points (pp). Men's and women's singles are kept apart. Everything here describes these matches; it doesn't say what a player should do.
 

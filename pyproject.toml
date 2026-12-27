@@ -20,14 +20,14 @@ dependencies = [
     "imageio-ffmpeg>=0.5",
     "torch>=2.5",
     "torchvision>=0.20",
-    "ultralytics>=8.3",
+    "ultralytics>=8.4.213",
     "gradio>=5",
     "yt-dlp",
     "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "spaces==0.52.1"]  # spaces: the shared GPU's real error types, at the version Hugging Face installs
 tracknetv3 = [
     "parse>=1.22.4",
     "pycocotools>=2.0.11",

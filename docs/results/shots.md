@@ -69,6 +69,9 @@ The majority line always predicts the test set's most common shot type, a ceilin
 - **Selection.** Each model's checkpoint is the epoch with the best validation macro-F1, and the pipeline
   uses the video model because its validation score is higher (0.762 against 0.674); the test matches were
   scored once, after training.
+- **Player boxes.** Training and these scores use players found on frames shrunk to 640 pixels wide. The pipeline
+  now looks for players at 1280 pixels ([`positions.md`](positions.md)). On 251 validation strokes the video model
+  was right 81.7% of the time with the new boxes and 82.5% with the old ones, a difference of 2 strokes.
 - **Speed** (`scripts/time_shot_classifiers.py`, RTX 3050 laptop GPU, on the pipeline's own hits): the
   pose model takes 3-6 ms per hit, since the keypoints are already in the frames table. The video model
   takes 160-370 ms per hit on a 13-17 s rally: about 40-50 ms is the model, the rest is reading the clip
