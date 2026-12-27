@@ -1,5 +1,6 @@
 """The match explorer's charts and texts, from the tables in dashboard/data. No Streamlit here."""
 from dataclasses import dataclass
+from html import escape
 from pathlib import Path
 
 import altair as alt
@@ -15,12 +16,30 @@ from badminton_analyzer.court import COURT_WIDTH_M, NET_Y_M, SHORT_SERVICE_FROM_
 
 MIN_MATCHES = 5  # below this, resampling matches says little about how sure a number is
 CELL_M = 0.5
+PIXELS_PER_M = 45  # the map then fits a 360-pixel-wide phone
 MAP_X, MAP_Y = (-0.5, COURT_WIDTH_M + 0.4), (-1.5, NET_Y_M + 0.3)  # with room for landings that are out
 LABELS = {
     "shot": {s: SHOT_NAMES[s] for s in RALLY_SHOTS},
     "source": dict(zip(POINT_SOURCES, ("won: own winner", "won: opponent's error", "lost: own error", "lost: opponent's winner"))),
     "zone": dict(zip(LANDING_ZONES, ("past the back line", "last 1.5 m", "middle", "front, by the net", "own side of the net"))),
 }
+
+INTRO = "How 27 professional singles players play: 44 matches from 2018 to 2021, 36,483 shots, each labelled by hand in"
+# Title, picture and text; docs/results/shuttleset_analysis.md has the same numbers with their intervals and limits.
+FINDINGS = (
+    ("Most rallies end in an error, not a winner", "endings.png",
+     "Only 34.3% of men's rallies and 32.7% of women's end in an outright winner. Nearly all the others go out, into the net "
+     "or short of it."),
+    ("Smashes win more rallies than they lose", "risk_reward.png",
+     "In men's singles, 13.8% of smashes win the rally outright and 7.9% lose it by the hitter's error. Push and rush shots "
+     "also come out ahead. Every other shot loses more rallies than it wins."),
+    ("Serving gives no clear edge", "serve.png",
+     "The server won 49.9% of men's rallies and 48.4% of women's. Both are within chance of an even split."),
+    ("Most of a match winner's margin comes from the loser's errors", "margin.png",
+     "In men's singles, match winners gained 7.7 rallies per match from the loser making more errors, and no clear number "
+     "from hitting more winners. In 14 of 33 matches the loser even hit more winners. But most rallies end in an error "
+     "anyway, so this doesn't show that errors matter more than their number."),
+)
 
 
 @dataclass(frozen=True)
@@ -65,11 +84,17 @@ def verdicts(gaps: pd.DataFrame, kind: str, names: tuple[str, str], n_matches: t
         else:
             verdict = f"{names[0]} more" if g.low > 0 else f"{names[1]} more" if g.high < 0 else "No clear difference"
         known = not np.isnan(g.diff_)
-        return {"What": LABELS[kind][g.key], "Difference": f"{100 * g.diff_:+.1f} points" if known else "–",
-                "95% interval": f"{100 * g.low:+.1f} to {100 * g.high:+.1f}" if known and not few else "–", "Verdict": verdict}
+        return {"What": LABELS[kind][g.key], "Verdict": verdict, "Points": f"{100 * g.diff_:+.1f}" if known else "–",
+                "95% interval": f"{100 * g.low:+.1f} to {100 * g.high:+.1f}" if known and not few else "–"}
 
     renamed = gaps.rename(columns={kind: "key", "diff": "diff_"})  # "diff" is also a pandas method
     return pd.DataFrame([row(g) for g in renamed.itertuples()])
+
+
+def legend(names: tuple[str, ...]) -> str:
+    """Both players' colours as page text: inside a chart, long names don't fit on a phone."""
+    entry = '<span style="margin-right:1.2em; white-space:nowrap"><span style="color:{}">&#9632;</span> {}</span>'
+    return f'<div style="font-size:0.9rem">{" ".join(entry.format(c, escape(n)) for c, n in zip(PLAYER_COLOURS, names))}</div>'
 
 
 def landing_cells(points: pd.DataFrame) -> pd.DataFrame:
@@ -97,12 +122,13 @@ def landing_map(points: pd.DataFrame, most: float | None = None) -> alt.LayerCha
     y = alt.Y("y:Q", scale=alt.Scale(domain=MAP_Y, nice=False, reverse=True), axis=None)
     heat = alt.Chart(cells).mark_rect(clip=True).encode(
         x=x, x2="x2", y=y, y2="y2", tooltip=[alt.Tooltip("share:Q", title="Share of landings", format=".1%")],
-        color=alt.Color("share:Q", scale=alt.Scale(domain=[0, top], range=list(DENSITY_STEPS)), legend=None))
+        color=alt.Color("share:Q", scale=alt.Scale(domain=[0, top], range=list(DENSITY_STEPS), interpolate="rgb"), legend=None))
     lines = alt.Chart(_court_lines()).mark_rule(color=TEXT_2, strokeWidth=1).encode(x=x, y=y, x2="x2", y2="y2")
     net = alt.Chart(pd.DataFrame({"x": [-0.2], "x2": [COURT_WIDTH_M + 0.2], "y": [NET_Y_M]})).mark_rule(
         color=TEXT, strokeWidth=4).encode(x=x, x2="x2", y=y)
-    # Metres are drawn equally long both ways: 60 pixels each.
-    return alt.layer(heat, lines, net).properties(width=round(55 * (MAP_X[1] - MAP_X[0])), height=round(55 * (MAP_Y[1] - MAP_Y[0])))
+    # A metre is equally long both ways.
+    width, height = (round(PIXELS_PER_M * (high - low)) for low, high in (MAP_X, MAP_Y))
+    return alt.layer(heat, lines, net).properties(width=width, height=height)
 
 
 def share_bars(profile: pd.DataFrame, kind: str) -> alt.LayerChart:
@@ -121,8 +147,7 @@ def _bars(df: pd.DataFrame, value: str, order: list[str], names: list[str], fmt:
     tips = [alt.Tooltip("who:N", title="Player"), alt.Tooltip("what:N", title="What"), alt.Tooltip(f"{value}:Q", title=title, format=fmt)]
     base = alt.Chart(df).encode(y=y, x=x, tooltip=tips, **offset)
     bars = base.mark_bar(cornerRadiusEnd=4).encode(color=alt.Color(
-        "who:N", scale=alt.Scale(domain=names or [""], range=list(PLAYER_COLOURS[:max(len(names), 1)])),
-        legend=alt.Legend(title=None, orient="top", labelLimit=250) if several else None))
+        "who:N", scale=alt.Scale(domain=names or [""], range=list(PLAYER_COLOURS[:max(len(names), 1)])), legend=None))
     text = base.mark_text(align="left", dx=4, color=TEXT).encode(text=alt.Text(f"{value}:Q", format=fmt))
     return alt.layer(bars, text).properties(height=max(len(order), 1) * (46 if several else 34))
 
@@ -150,18 +175,18 @@ def score_lines(rallies: pd.DataFrame, winner: str, loser: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def score_charts(rallies: pd.DataFrame, winner: str, loser: str) -> list[alt.Chart]:
-    """One chart per set, all on the same score scale."""
+def score_charts(rallies: pd.DataFrame, winner: str, loser: str, who: tuple[str, str]) -> dict[str, alt.Chart]:
+    """One chart per set, all on the same score scale. ``who`` orders the two players' colours."""
     df = score_lines(rallies, winner, loser)
-    df["who"], names = df.player.map(name), [name(winner), name(loser)]
+    df["who"], names = df.player.map(name), [name(p) for p in who]
     top = int(df.score.max())
-    charts = []
+    charts = {}
     for label, part in df.groupby("set", sort=False):
-        charts.append(alt.Chart(part, title=alt.Title(label, anchor="start", fontSize=13)).mark_line(
+        charts[label] = alt.Chart(part).mark_line(
             interpolate="step-after", strokeWidth=2).encode(
             x=alt.X("rally:Q", title="Rallies played", axis=alt.Axis(grid=False, tickMinStep=5)),
             y=alt.Y("score:Q", title="Score", scale=alt.Scale(domain=[0, top]), axis=alt.Axis(gridColor=GRID, tickCount=4)),
-            color=alt.Color("who:N", scale=alt.Scale(domain=names, range=list(PLAYER_COLOURS)), legend=alt.Legend(title=None, orient="top", labelLimit=250)),
+            color=alt.Color("who:N", scale=alt.Scale(domain=names, range=list(PLAYER_COLOURS)), legend=None),
             tooltip=[alt.Tooltip("who:N", title="Player"), alt.Tooltip("rally:Q", title="Rally"), alt.Tooltip("score:Q", title="Score")],
-        ).properties(height=200))
+        ).properties(height=210)
     return charts

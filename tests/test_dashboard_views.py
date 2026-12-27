@@ -1,3 +1,4 @@
+import re
 import sys
 from pathlib import Path
 
@@ -92,6 +93,48 @@ def test_charts_are_valid_even_without_data(data):
     mix = shot_mix(data.strokes, (AXELSEN,))
     m = data.matches.iloc[0]
     one = data.rallies[data.rallies.match_id == m.match_id]
+    who = (m.loser, m.winner)
     for chart in (views.landing_map(pts), views.landing_map(pts.iloc[:0]), views.share_bars(mix, "shot"), views.share_bars(mix.iloc[:0], "shot"),
-                  *views.score_charts(one, m.winner, m.loser), views.tally_chart(one, m.winner, m.loser)):
+                  *views.score_charts(one, m.winner, m.loser, who).values(), views.tally_chart(one, *who)):
         assert chart.to_dict()["$schema"]
+
+
+def test_the_chosen_player_keeps_the_first_colour_when_they_lost(data):
+    m = data.matches.iloc[0]
+    charts = views.score_charts(data.rallies[data.rallies.match_id == m.match_id], m.winner, m.loser, (m.loser, m.winner))
+    assert list(charts) == ["Set 1", "Set 2", "Set 3"]
+    scale = charts["Set 1"].to_dict()["encoding"]["color"]["scale"]
+    assert scale["domain"] == [views.name(m.loser), views.name(m.winner)] and scale["range"] == list(views.PLAYER_COLOURS)
+
+
+def test_the_landing_map_fits_a_small_phone(data):
+    assert views.landing_map(landings(data.strokes, AXELSEN)).to_dict()["width"] + 10 <= 360 - 32  # padding, page margins
+
+
+def test_differences_say_once_that_they_are_in_points():
+    assert views.verdicts(GAPS, "shot", ("Ann", "Bea"), (5, 9))["Points"].tolist() == ["+5.0", "-5.0", "+5.0", "–"]
+
+
+def test_the_main_findings_only_use_numbers_from_the_published_analysis():
+    page = (ROOT / "docs" / "results" / "shuttleset_analysis.md").read_text(encoding="utf-8")
+    for title, picture, words in views.FINDINGS:
+        numbers = re.findall(r"\d+\.\d+%?|\d+ of \d+", words)
+        assert numbers and all(n in page for n in numbers), title
+        assert (ROOT / "docs" / "results" / "shuttleset_analysis" / picture).is_file()
+
+
+def test_the_introduction_counts_what_is_in_the_data(data):
+    n_players = len({*data.matches.winner, *data.matches.loser})
+    assert f"{n_players} professional" in views.INTRO and f"{len(data.strokes):,} shots" in views.INTRO
+    assert f"{len(data.matches)} matches" in views.INTRO
+
+
+def test_the_verdict_comes_first_so_a_phone_shows_it():
+    assert list(views.verdicts(GAPS, "shot", ("Ann", "Bea"), (5, 9)))[:2] == ["What", "Verdict"]
+
+
+def test_the_legend_is_page_text_that_can_wrap(data):
+    html = views.legend(("Ann <b>", "Bea"))
+    assert "Ann &lt;b&gt;" in html and "Bea" in html and all(c in html for c in views.PLAYER_COLOURS)
+    mix = shot_mix(data.strokes, (AXELSEN, CHOU))
+    assert views.share_bars(mix, "shot").to_dict()["layer"][0]["encoding"]["color"]["legend"] is None

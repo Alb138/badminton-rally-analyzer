@@ -23,20 +23,6 @@ ANALYSIS = f"{REPO}/blob/main/docs/results/shuttleset_analysis.md"
 VIDEO_DEMO = "https://huggingface.co/spaces/Alb138/badminton-rally-analyzer"
 SHUTTLESET = "https://github.com/wywyWang/CoachAI-Projects"
 CHARTS = ROOT / "docs" / "results" / "shuttleset_analysis"
-# From docs/results/shuttleset_analysis.md, which has the intervals and the limits.
-FINDINGS = (
-    ("Most rallies end in an error, not a winner", "endings.png",
-     "About a third of rallies end in an outright winner (34% in men's singles, 33% in women's). Nearly all the others go "
-     "out, into the net or short of it."),
-    ("Smashes win more rallies than they lose", "risk_reward.png",
-     "In men's singles, 13.8% of smashes win the rally outright and 7.9% lose it by the hitter's error. Push and rush shots "
-     "also come out ahead. Every other shot loses more rallies than it wins."),
-    ("Serving gives no clear edge", "serve.png",
-     "The server won 49.9% of men's rallies and 48.4% of women's. Both are within chance of an even split."),
-    ("Matches are won on the loser's errors", "margin.png",
-     "In men's singles, match winners gained 7.7 rallies per match from the loser making more errors, and no clear number "
-     "from hitting more winners. Still, in 14 of 33 matches the loser hit more winners."),
-)
 PROFILES = (("shot", "Shots they play", "Share of their shots after the serve."),
             ("source", "How their rallies end", "Share of their rallies that ended in a winner or an error."),
             ("zone", "How deep their shots land", "Share of their landings, serves left out."))
@@ -115,7 +101,8 @@ def compare_tab(player: str, counts: dict[str, int]) -> None:
     for kind, title, note in PROFILES:
         st.markdown(f"**{title}**")
         st.caption(note)
-        left, right = st.columns([3, 2], gap="large")
+        left, right = st.columns(2, gap="large")
+        left.html(views.legend(names))
         left.altair_chart(views.share_bars(profile(kind, who), kind), width="stretch")
         right.dataframe(views.verdicts(gaps(kind, who), kind, names, n), hide_index=True, width="stretch")
     st.caption(f"Differences are {names[0]} minus {names[1]}, in percentage points. One is called clear when its 95% interval, from "
@@ -126,6 +113,8 @@ def match_tab(player: str) -> None:
     mine = of_player(data().matches, player)
     titles = {views.match_title(m): m for m in mine.itertuples()}
     m = titles[st.selectbox("Match", list(titles), key="match")]
+    who = (player, m.loser if player == m.winner else m.winner)  # the chosen player keeps the first colour
+    names = (views.name(who[0]), views.name(who[1]))
     rallies = data().rallies[data().rallies.match_id == m.match_id]
     st.markdown(f"**{m.score.replace('*', chr(92) + '*')}**")
     if "*" in m.score:
@@ -133,12 +122,15 @@ def match_tab(player: str) -> None:
     left, right = st.columns([3, 2], gap="large")
     with left:
         st.markdown("**The score, rally by rally**")
-        for chart in views.score_charts(rallies, m.winner, m.loser):
+        st.html(views.legend(names))
+        for title, chart in views.score_charts(rallies, m.winner, m.loser, who).items():
+            st.markdown(title)
             st.altair_chart(chart, width="stretch")
     with right:
         st.markdown("**Winners and errors**")
         st.caption("Rallies each player ended with a winner, or lost by hitting out, into the net or short of it.")
-        st.altair_chart(views.tally_chart(rallies, m.winner, m.loser), width="stretch")
+        st.html(views.legend(names))
+        st.altair_chart(views.tally_chart(rallies, *who), width="stretch")
         unknown = int((~rallies.ending.isin(("winner", *views.ERRORS))).sum())
         if unknown:
             st.caption(f"{unknown} of the {len(rallies)} labelled rallies have no usable ending and aren't counted here.")
@@ -146,15 +138,14 @@ def match_tab(player: str) -> None:
 
 def findings_tab() -> None:
     st.markdown(f"What all 44 matches say together. The [full analysis]({ANALYSIS}) has the method, the intervals and the limits.")
-    for title, picture, words in FINDINGS:
+    for title, picture, words in views.FINDINGS:
         st.subheader(title)
         st.markdown(words)
         st.image(CHARTS / picture, width=720)
 
 
 st.title("Badminton match explorer")
-st.markdown(f"How 27 professional singles players play: 44 matches from 2018 to 2021, 36,483 shots, each labelled by hand in "
-            f"[ShuttleSet]({SHUTTLESET}). Part of the [badminton rally analyzer]({REPO}), which can also "
+st.markdown(f"{views.INTRO} [ShuttleSet]({SHUTTLESET}). Part of the [badminton rally analyzer]({REPO}), which can also "
             f"[analyze a video of a rally]({VIDEO_DEMO}).")
 first, second = st.columns([1, 2])
 with first:
