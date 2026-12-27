@@ -38,8 +38,12 @@ if torch.cuda.is_available():
 
 
 def gpu_seconds(video_path, points, config_path) -> int:
-    """Longest a clip may hold the GPU. A shorter limit gets a visitor a GPU sooner."""
-    return 15 + count_frames(Path(video_path), LIMITS.max_frames) // 12
+    """Longest a clip may hold the GPU. It must fit in what is left of the visitor's day, so not much more than needed.
+
+    Timed on the live page, drawing included: 17 s for 597 frames and 10 s for 395, at 720p. 1080p takes up to 1.4
+    times as long (timed on a laptop).
+    """
+    return 10 + count_frames(Path(video_path), LIMITS.max_frames) // 20
 
 
 gpu_detect = explain_errors(spaces.GPU(duration=gpu_seconds)(app.detect))
