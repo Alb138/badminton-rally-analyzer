@@ -125,6 +125,9 @@ def match_tab(player: str) -> None:
         for title, chart in views.score_charts(rallies, m.winner, m.loser, who).items():
             st.markdown(title)
             st.altair_chart(chart, width="stretch")
+        missing = views.missing_points(rallies)
+        if missing:
+            st.caption(f"{missing} {'point has' if missing == 1 else 'points have'} no labelled rally, so the score jumps there.")
     with right:
         st.markdown("**Winners and errors**")
         st.caption("Rallies each player ended with a winner, or lost by hitting out, into the net or short of it.")

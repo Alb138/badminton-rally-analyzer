@@ -91,6 +91,12 @@ ShuttleSet's hand labels of 44 professional matches (36,483 strokes in 3,683 ral
 
 Questions, charts, data checks and limits: [`docs/results/shuttleset_analysis.md`](docs/results/shuttleset_analysis.md).
 
+To look at single players and matches, run the match explorer. It needs no videos, model weights or GPU:
+
+```bash
+uv run streamlit run dashboard/app.py
+```
+
 ## Pipeline
 
 ```
@@ -167,6 +173,7 @@ To regenerate the ShuttleSet analysis page and its charts (needs only the labels
 
 ```bash
 uv run python scripts/shuttleset_analysis.py
+uv run python scripts/build_dashboard_data.py   # the match explorer's tables
 ```
 
 To rebuild the public page's examples and the GIF above, and to publish the page and the weights under your own account:
@@ -194,4 +201,4 @@ uv run pytest
 
 ## License
 
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), matching the AGPL-3.0 licence of Ultralytics YOLOv8, which it depends on. The datasets keep their own terms and are not redistributed here, apart from three short example rallies from the NYCU test matches, shown with credit in the demo GIF and on the public page.
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), matching the AGPL-3.0 licence of Ultralytics YOLOv8, which it depends on. The datasets keep their own terms and are not redistributed here, with two exceptions: three short example rallies from the NYCU test matches, shown with credit in the demo GIF and on the public page, and the match explorer's tables in `dashboard/data`, which are derived from ShuttleSet's labels and come with its [MIT licence](dashboard/data/LICENSE-ShuttleSet.txt).

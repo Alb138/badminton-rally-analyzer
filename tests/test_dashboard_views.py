@@ -145,3 +145,10 @@ def test_swapping_the_players_only_flips_the_signs(data):
     other = views.gaps("shot", data, (CHOU, AXELSEN)).set_index("shot")
     assert [round(100 * v, 1) for v in one.loc["lob"]] == [12.7, 8.4, 16.9]  # as on the analysis page
     assert np.allclose(one[["diff", "low", "high"]], -other[["diff", "high", "low"]])
+
+
+def test_points_without_a_label_are_counted(data):
+    missing = {m: views.missing_points(part) for m, part in data.rallies.groupby("match_id")}
+    assert sum(missing.values()) == 41 and sum(n > 0 for n in missing.values()) == 12
+    r = pd.DataFrame({"set_id": [1, 1, 2], "rally": [1, 3, 1], "score_a": [1, 2, 0], "score_b": [0, 1, 1]})
+    assert views.missing_points(r) == 1  # 1-0, then 2-1

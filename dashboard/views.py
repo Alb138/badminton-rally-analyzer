@@ -183,6 +183,12 @@ def score_lines(rallies: pd.DataFrame, winner: str, loser: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def missing_points(rallies: pd.DataFrame) -> int:
+    """Points in one match with no labelled rally: the score then goes up by more than one."""
+    total = rallies.sort_values("rally").eval("score_a + score_b")
+    return int((total.groupby(rallies.set_id).diff().fillna(total) - 1).clip(lower=0).sum())
+
+
 def score_charts(rallies: pd.DataFrame, winner: str, loser: str, who: tuple[str, str]) -> dict[str, alt.Chart]:
     """One chart per set, all on the same score scale. ``who`` orders the two players' colours."""
     df = score_lines(rallies, winner, loser)
