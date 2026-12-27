@@ -191,6 +191,14 @@ def test_a_new_upload_stops_the_analysis_of_the_last_clip():
     assert any(run["id"] in d["cancels"] and d["targets"] == upload["targets"] for d in deps)
 
 
+def test_a_corner_clicked_before_the_last_one_shows_still_counts():
+    # Gradio's default drops a click made while the last one is being answered, about a second on the public page.
+    names, deps = dependencies(app.build_app(str(CONFIG)))
+    [click] = [d for d in deps if names[d["id"]] == "on_click"]
+    assert click["trigger_mode"] == "multiple"
+    assert click["show_progress"] == "hidden"  # the loading layer covers the picture and takes the clicks
+
+
 def test_the_length_limit_is_given_in_the_clips_own_seconds(tmp_path):
     video = make_video(tmp_path / "phone.mp4", n_frames=130, fps=60)
     assert "2 seconds at this clip's 60 frames a second" in check_clip(str(video), Limits(max_frames=120))

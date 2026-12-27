@@ -242,7 +242,10 @@ def _upload_tab(run: Callable, note: str, limits: Limits | None, keep_s: int | N
     video_in.change(on_upload, inputs=video_in, outputs=[frame_img, base_frame, points, status, frame_slider, *results],
                     cancels=[analysis])
     frame_slider.release(on_frame, inputs=[video_in, frame_slider], outputs=[frame_img, base_frame, points, status])
-    frame_img.select(on_click, inputs=[base_frame, points], outputs=[frame_img, points, status])
+    # A click made before the last corner shows, about a second on the public page, must count too: by default it is
+    # dropped, or lands on the loading layer over the picture.
+    frame_img.select(on_click, inputs=[base_frame, points], outputs=[frame_img, points, status], trigger_mode="multiple",
+                     show_progress="hidden")
     reset_btn.click(lambda base: (base, [], "Corners reset (0/4)."), inputs=base_frame, outputs=[frame_img, points, status])
 
 
