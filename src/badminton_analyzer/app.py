@@ -199,6 +199,19 @@ def _example_tab(examples: Sequence[Example], note: str) -> None:
                outputs=results)
 
 
+# Each corner sends a new picture, and Gradio drops clicks on it until it has loaded: hold them until then.
+HOLD_EARLY_CLICKS = """() => document.addEventListener("click", (e) => {
+    const img = e.target;
+    if (!img.matches?.("#court-picture img") || img.naturalWidth) return;
+    e.stopImmediatePropagation();
+    const was = img.getBoundingClientRect();
+    img.addEventListener("load", () => {
+        const now = img.getBoundingClientRect();  // the page may have scrolled
+        img.dispatchEvent(new MouseEvent("click", {bubbles: true, clientX: e.clientX - was.x + now.x, clientY: e.clientY - was.y + now.y}));
+    }, {once: true});
+}, true)"""
+
+
 def _upload_tab(run: Callable, note: str, limits: Limits | None, keep_s: int | None) -> None:
     gr.Markdown("Upload a singles rally clip, click the 4 outer corners of the court (where the outermost lines meet), then "
                 "Analyze." + (f" {note}" if note else ""))
@@ -207,7 +220,8 @@ def _upload_tab(run: Callable, note: str, limits: Limits | None, keep_s: int | N
     with gr.Row():
         video_in = gr.Video(label="Rally clip", sources=["upload"])
         with gr.Column():
-            frame_img = gr.Image(label="Click the 4 outer court corners", type="numpy", interactive=False)
+            frame_img = gr.Image(label="Click the 4 outer court corners", type="numpy", interactive=False,
+                                 elem_id="court-picture")
             frame_slider = gr.Slider(0, 1, value=0, step=1, label="Calibration frame (pick one showing the main court view)")
     with gr.Row():
         reset_btn = gr.Button("Reset corners")
@@ -269,6 +283,7 @@ def build_app(config_path: str = DEFAULT_CONFIG, detect_fn: Callable = detect, l
                 _upload_tab(run, note, limits, keep_s)
         else:
             _upload_tab(run, note, limits, keep_s)
+        demo.load(None, js=HOLD_EARLY_CLICKS)
     return demo
 
 

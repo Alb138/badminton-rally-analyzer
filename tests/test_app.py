@@ -199,6 +199,14 @@ def test_a_corner_clicked_before_the_last_one_shows_still_counts():
     assert click["show_progress"] == "hidden"  # the loading layer covers the picture and takes the clicks
 
 
+def test_a_corner_clicked_while_the_picture_reloads_is_held_until_it_is_there():
+    # Each corner sends a new picture. Gradio drops clicks until it has loaded, so the page's script holds them.
+    demo = app.build_app(str(CONFIG))
+    [picture] = [c for c in demo.config["components"] if c["props"].get("label") == "Click the 4 outer court corners"]
+    scripts = [d["js"] for d in demo.config["dependencies"] if any(event == "load" for _, event in d["targets"])]
+    assert picture["props"]["elem_id"] and any(f"#{picture['props']['elem_id']}" in str(js) for js in scripts)
+
+
 def test_the_length_limit_is_given_in_the_clips_own_seconds(tmp_path):
     video = make_video(tmp_path / "phone.mp4", n_frames=130, fps=60)
     assert "2 seconds at this clip's 60 frames a second" in check_clip(str(video), Limits(max_frames=120))
