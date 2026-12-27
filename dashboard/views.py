@@ -1,0 +1,167 @@
+"""The match explorer's charts and texts, from the tables in dashboard/data. No Streamlit here."""
+from dataclasses import dataclass
+from pathlib import Path
+
+import altair as alt
+import numpy as np
+import pandas as pd
+
+from badminton_analyzer.analytics.players import LANDING_ZONES, POINT_SOURCES, RALLY_SHOTS
+from badminton_analyzer.analytics.style import (
+    DENSITY_STEPS, DOUBLES_LONG_SERVICE_M, ENDING_NAMES, GRID, PLAYER_COLOURS, SHOT_NAMES, TEXT, TEXT_2,
+)
+from badminton_analyzer.analytics.tables import ERRORS
+from badminton_analyzer.court import COURT_WIDTH_M, NET_Y_M, SHORT_SERVICE_FROM_NET_M, SINGLES_WIDTH_M
+
+MIN_MATCHES = 5  # below this, resampling matches says little about how sure a number is
+CELL_M = 0.5
+MAP_X, MAP_Y = (-0.5, COURT_WIDTH_M + 0.4), (-1.5, NET_Y_M + 0.3)  # with room for landings that are out
+LABELS = {
+    "shot": {s: SHOT_NAMES[s] for s in RALLY_SHOTS},
+    "source": dict(zip(POINT_SOURCES, ("won: own winner", "won: opponent's error", "lost: own error", "lost: opponent's winner"))),
+    "zone": dict(zip(LANDING_ZONES, ("past the back line", "last 1.5 m", "middle", "front, by the net", "own side of the net"))),
+}
+
+
+@dataclass(frozen=True)
+class Data:
+    strokes: pd.DataFrame
+    rallies: pd.DataFrame
+    matches: pd.DataFrame
+
+
+def load(folder: Path) -> Data:
+    folder = Path(folder)
+    return Data(pd.read_parquet(folder / "strokes.parquet"), pd.read_parquet(folder / "rallies.parquet"),
+                pd.read_csv(folder / "matches.csv"))
+
+
+def name(player: str) -> str:
+    """ShuttleSet writes family names in capitals: "Viktor AXELSEN" becomes "Viktor Axelsen"."""
+    return " ".join(w.capitalize() if w.isupper() and len(w.strip(".")) > 1 else w for w in player.split())
+
+
+def players(matches: pd.DataFrame, event: str) -> dict[str, int]:
+    """The event's players and how many matches each has, most first."""
+    m = matches[matches.event == event]
+    counts = pd.concat([m.winner, m.loser]).value_counts()
+    return {p: int(n) for p, n in sorted(counts.items(), key=lambda item: (-item[1], name(item[0])))}
+
+
+def match_title(m) -> str:
+    day = pd.Timestamp(m.date)
+    return f"{name(m.winner)} beat {name(m.loser)}, {m.tournament} {m.round} ({day.day} {day:%b %Y})"
+
+
+def verdicts(gaps: pd.DataFrame, kind: str, names: tuple[str, str], n_matches: tuple[int, int]) -> pd.DataFrame:
+    """Each difference between two players in plain words; "clear" needs enough matches of both."""
+    few = min(n_matches) < MIN_MATCHES
+
+    def row(g) -> dict:
+        if np.isnan(g.diff_):
+            verdict = "No data"
+        elif few:
+            verdict = "Too few matches"
+        else:
+            verdict = f"{names[0]} more" if g.low > 0 else f"{names[1]} more" if g.high < 0 else "No clear difference"
+        known = not np.isnan(g.diff_)
+        return {"What": LABELS[kind][g.key], "Difference": f"{100 * g.diff_:+.1f} points" if known else "–",
+                "95% interval": f"{100 * g.low:+.1f} to {100 * g.high:+.1f}" if known and not few else "–", "Verdict": verdict}
+
+    renamed = gaps.rename(columns={kind: "key", "diff": "diff_"})  # "diff" is also a pandas method
+    return pd.DataFrame([row(g) for g in renamed.itertuples()])
+
+
+def landing_cells(points: pd.DataFrame) -> pd.DataFrame:
+    """Share of the landings in each half-metre cell; x and y are the cell's far-left corner."""
+    if points.empty:
+        return pd.DataFrame(columns=["x", "y", "x2", "y2", "share"])
+    cells = pd.DataFrame({"x": np.floor(points.x / CELL_M) * CELL_M, "y": np.floor(points.y / CELL_M) * CELL_M})
+    out = cells.value_counts(normalize=True).rename("share").reset_index()
+    return out.assign(x2=out.x + CELL_M, y2=out.y + CELL_M)
+
+
+def _court_lines() -> pd.DataFrame:
+    side, short = (COURT_WIDTH_M - SINGLES_WIDTH_M) / 2, NET_Y_M - SHORT_SERVICE_FROM_NET_M
+    across = [(0, y, COURT_WIDTH_M, y) for y in (0, DOUBLES_LONG_SERVICE_M, short)]
+    along = [(x, 0, x, NET_Y_M) for x in (0, side, COURT_WIDTH_M - side, COURT_WIDTH_M)]
+    middle = [(COURT_WIDTH_M / 2, 0, COURT_WIDTH_M / 2, short)]
+    return pd.DataFrame(across + along + middle, columns=["x", "y", "x2", "y2"])
+
+
+def landing_map(points: pd.DataFrame, most: float | None = None) -> alt.LayerChart:
+    """The opponent's half: back line at the top, net at the bottom. ``most`` sets the darkest share, to compare maps."""
+    cells = landing_cells(points)
+    top = most or max(float(cells.share.max()) if len(cells) else 0, 1e-9)
+    x = alt.X("x:Q", scale=alt.Scale(domain=MAP_X, nice=False), axis=None)
+    y = alt.Y("y:Q", scale=alt.Scale(domain=MAP_Y, nice=False, reverse=True), axis=None)
+    heat = alt.Chart(cells).mark_rect(clip=True).encode(
+        x=x, x2="x2", y=y, y2="y2", tooltip=[alt.Tooltip("share:Q", title="Share of landings", format=".1%")],
+        color=alt.Color("share:Q", scale=alt.Scale(domain=[0, top], range=list(DENSITY_STEPS)), legend=None))
+    lines = alt.Chart(_court_lines()).mark_rule(color=TEXT_2, strokeWidth=1).encode(x=x, y=y, x2="x2", y2="y2")
+    net = alt.Chart(pd.DataFrame({"x": [-0.2], "x2": [COURT_WIDTH_M + 0.2], "y": [NET_Y_M]})).mark_rule(
+        color=TEXT, strokeWidth=4).encode(x=x, x2="x2", y=y)
+    # Metres are drawn equally long both ways: 60 pixels each.
+    return alt.layer(heat, lines, net).properties(width=round(55 * (MAP_X[1] - MAP_X[0])), height=round(55 * (MAP_Y[1] - MAP_Y[0])))
+
+
+def share_bars(profile: pd.DataFrame, kind: str) -> alt.LayerChart:
+    """Shares per category: one bar each, or one per player next to each other."""
+    who = list(dict.fromkeys(profile.player))
+    df = profile.assign(what=profile[kind].map(LABELS[kind]), who=profile.player.map(name))
+    return _bars(df, "share", list(LABELS[kind].values()), [name(p) for p in who], ".0%", "Share")
+
+
+def _bars(df: pd.DataFrame, value: str, order: list[str], names: list[str], fmt: str, title: str) -> alt.LayerChart:
+    several = len(names) > 1
+    y = alt.Y("what:N", sort=order, title=None, axis=alt.Axis(labelLimit=200, ticks=False, domain=False, labelPadding=8))
+    offset = {"yOffset": alt.YOffset("who:N", sort=names)} if several else {}
+    room = 1.15 * max(float(df[value].max()) if len(df) else 0, 1e-9)  # for the numbers at the bars' ends
+    x = alt.X(f"{value}:Q", scale=alt.Scale(domain=[0, room], nice=False), title=None, axis=None)
+    tips = [alt.Tooltip("who:N", title="Player"), alt.Tooltip("what:N", title="What"), alt.Tooltip(f"{value}:Q", title=title, format=fmt)]
+    base = alt.Chart(df).encode(y=y, x=x, tooltip=tips, **offset)
+    bars = base.mark_bar(cornerRadiusEnd=4).encode(color=alt.Color(
+        "who:N", scale=alt.Scale(domain=names or [""], range=list(PLAYER_COLOURS[:max(len(names), 1)])),
+        legend=alt.Legend(title=None, orient="top", labelLimit=250) if several else None))
+    text = base.mark_text(align="left", dx=4, color=TEXT).encode(text=alt.Text(f"{value}:Q", format=fmt))
+    return alt.layer(bars, text).properties(height=max(len(order), 1) * (46 if several else 34))
+
+
+def winners_and_errors(rallies: pd.DataFrame, a: str, b: str) -> pd.DataFrame:
+    """How often each player ended a rally with a winner or an error, in one match."""
+    rows = [{"player": p, "what": ENDING_NAMES[e], "count": int(((rallies.ender == p) & (rallies.ending == e)).sum())}
+            for p in (a, b) for e in ("winner", *ERRORS)]
+    return pd.DataFrame(rows)
+
+
+def tally_chart(rallies: pd.DataFrame, a: str, b: str) -> alt.LayerChart:
+    df = winners_and_errors(rallies, a, b)
+    order = [ENDING_NAMES[e] for e in ("winner", *ERRORS)]
+    return _bars(df.assign(who=df.player.map(name)), "count", order, [name(a), name(b)], "d", "Rallies")
+
+
+def score_lines(rallies: pd.DataFrame, winner: str, loser: str) -> pd.DataFrame:
+    """Both players' scores after each labelled rally of each set, from 0-0."""
+    rows = []
+    for number, (_, part) in enumerate(rallies.sort_values("rally").groupby("set_id", sort=True), start=1):
+        for player, column in ((winner, "score_a"), (loser, "score_b")):
+            scores = [0, *part[column]]
+            rows += [{"set": f"Set {number}", "player": player, "rally": i, "score": int(s)} for i, s in enumerate(scores)]
+    return pd.DataFrame(rows)
+
+
+def score_charts(rallies: pd.DataFrame, winner: str, loser: str) -> list[alt.Chart]:
+    """One chart per set, all on the same score scale."""
+    df = score_lines(rallies, winner, loser)
+    df["who"], names = df.player.map(name), [name(winner), name(loser)]
+    top = int(df.score.max())
+    charts = []
+    for label, part in df.groupby("set", sort=False):
+        charts.append(alt.Chart(part, title=alt.Title(label, anchor="start", fontSize=13)).mark_line(
+            interpolate="step-after", strokeWidth=2).encode(
+            x=alt.X("rally:Q", title="Rallies played", axis=alt.Axis(grid=False, tickMinStep=5)),
+            y=alt.Y("score:Q", title="Score", scale=alt.Scale(domain=[0, top]), axis=alt.Axis(gridColor=GRID, tickCount=4)),
+            color=alt.Color("who:N", scale=alt.Scale(domain=names, range=list(PLAYER_COLOURS)), legend=alt.Legend(title=None, orient="top", labelLimit=250)),
+            tooltip=[alt.Tooltip("who:N", title="Player"), alt.Tooltip("rally:Q", title="Rally"), alt.Tooltip("score:Q", title="Score")],
+        ).properties(height=200))
+    return charts

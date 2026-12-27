@@ -1,0 +1,7 @@
+# The match explorer (dashboard/app.py). Light only: its colours were checked on a white background.
+[theme]
+base = "light"
+primaryColor = "#257de0"
+
+[browser]
+gatherUsageStats = false

@@ -6,7 +6,7 @@
 
 ## The page
 
-Men's or women's singles and a player are picked at the side. Four tabs:
+Men's or women's singles and a player are picked at the top (Streamlit hides a side panel on phones). Four tabs:
 
 1. **Player:** where their shots land, which shots they play after the serve, how their rallies end.
 2. **Compare two players:** the same three, side by side, each difference with a verdict.
