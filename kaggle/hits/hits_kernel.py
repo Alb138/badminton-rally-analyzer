@@ -1,17 +1,20 @@
-"""Kaggle GPU kernel: evaluate hit detection on the test matches' rally clips (pushed with the Kaggle CLI).
+"""Kaggle GPU kernel: evaluate hit detection on the validation and test matches' rally clips (pushed with the Kaggle CLI).
 
 Reads the private rally-clip dataset and the Phase 2 TrackNet training run's output (its best.pt, checked
-against the hash of the reported weights), and writes /kaggle/working/hits_eval.csv + hits_run.json.
+against the hash of the reported weights). For each split, on its own GPU, it writes hits_eval.csv, hits_run.json
+and tables.tar (every rally's frames table, for trying other hit rules without a GPU) into /kaggle/working/<split>/.
 """
 import glob
 import hashlib
+import json
+import os
 import shlex
 import subprocess
 import sys
 
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
 REF = "main"  # scripts/kaggle_prepare.py replaces this with the exact commit to run
-SMOKE = False  # True: 3 rallies of one test match
+SMOKE = False  # True: 3 rallies of one match per split
 TRACKNET_SHA256 = "fe5de428c59a23943e0eca1649c2fdcedbd6a2b5ef520e60dc13f1e019419307"  # models/tracknet_best.pt
 ANNOTATIONS = "https://codeload.github.com/wywyWang/CoachAI-Projects/tar.gz/fa308346520b23a96d34827678ffa58d107e31b8"  # last ShuttleSet change, 2023-08-06
 
@@ -41,6 +44,8 @@ weights = [p for p in glob.glob("/kaggle/input/**/*.pt", recursive=True) if sha2
 if not weights:
     sys.exit("the reported TrackNet weights (sha256 fe5de428...) are not among the attached inputs")
 print("TrackNet weights:", weights[0], flush=True)
+# Downloaded once, here: the two runs would otherwise write the same file at the same time.
+sh(f"cd /tmp && {sys.executable} -c \"from ultralytics import YOLO; YOLO('yolov8m-pose.pt')\" && ls -l /tmp/yolov8m-pose.pt")
 
 sh(f"""{sys.executable} - <<'EOF'
 import glob, pandas as pd
@@ -50,14 +55,20 @@ m = resolve_clip_paths(pd.read_csv(manifest), ["/kaggle/input"])
 print("clips found:", (m["status"] == "ok").sum(), "of", len(m))
 m.to_csv("/tmp/rally_manifest.csv", index=False)
 EOF""")
-only = ""
-if SMOKE:
-    import json
-
-    with open("/kaggle/working/repo/configs/splits/shuttleset.json", encoding="utf-8") as f:
-        only = f"--limit-rallies 3 --matches {shlex.quote(sorted(json.load(f)['test'])[0])}"
 repo = "/kaggle/working/repo"
-sh(f"cd {repo} && {sys.executable} scripts/eval_hits.py run --clips-manifest /tmp/rally_manifest.csv "
-   f"--annotations /tmp/shuttleset/set --tracker-weights {shlex.quote(weights[0])} --pose-weights yolov8m-pose.pt "
-   f"--out /kaggle/working/hits_eval.csv {only}")
+with open(f"{repo}/configs/splits/shuttleset.json", encoding="utf-8") as f:
+    splits = json.load(f)
+runs = {}
+for gpu, split in enumerate(("val", "test")):  # one GPU each on Kaggle's T4 x2
+    out = f"/kaggle/working/{split}"
+    os.makedirs(out)
+    only = f" --limit-rallies 3 --matches {shlex.quote(sorted(splits[split])[0])}" if SMOKE else ""
+    cmd = (f"cd {repo} && {sys.executable} scripts/eval_hits.py run --split {split} --clips-manifest /tmp/rally_manifest.csv "
+           f"--annotations /tmp/shuttleset/set --tracker-weights {shlex.quote(weights[0])} --pose-weights /tmp/yolov8m-pose.pt "
+           f"--out {out}/hits_eval.csv --tables /tmp/tables/{split}{only} && tar cf {out}/tables.tar -C /tmp/tables/{split} .")
+    print("+", cmd, flush=True)
+    runs[split] = subprocess.Popen(cmd, shell=True, env={**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu)})
+failed = [split for split, run in runs.items() if run.wait() != 0]  # both finish, even if one fails
 sh(f"rm -rf {repo}")
+if failed:
+    sys.exit(f"failed: {failed}")

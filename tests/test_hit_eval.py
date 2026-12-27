@@ -1,3 +1,5 @@
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -91,6 +93,22 @@ def test_evaluate_rallies_writes_one_row_per_rally_and_resumes(tmp_path):
     again = evaluate_rallies(manifest, tmp_path / "clips", strokes, homography, NoCalls(), FakePose(), cfg, out,
                              progress=None)
     assert len(again) == 2
+
+
+def test_saved_tables_give_the_same_hits_without_the_videos(tmp_path):
+    from badminton_analyzer.hit_eval import evaluate_rallies, redetect
+    make_video(tmp_path / "clips" / "M" / "00010.000.mp4", n_frames=60, size=(160, 90), fps=25.0)
+    manifest = pd.DataFrame([{"match_id": "M", "set_id": "set1", "rally": r, "start_s": 10.0, "file": f"M/000{r}0.000.mp4", "status": "ok"}
+                             for r in (1, 2)])
+    strokes = pd.DataFrame({"match_id": "M", "set_id": "set1", "rally": [1, 2], "ball_round": 1, "frame_num": [260, 1260], "time": ["0:00:10", "0:00:50"],
+                            "player_location_x": 640.0, "player_location_y": 650.0})
+    cfg = load_pipeline_config(CONFIG)
+    rows = evaluate_rallies(manifest, tmp_path / "clips", strokes, pd.DataFrame([FUZHOU], index=["M"]), FakeTracker(), FakePose(), cfg,
+                            tmp_path / "hits_eval.csv", progress=None, tables=tmp_path / "tables")
+    assert rows.loc[0, "pred_frames"] != "" and rows.loc[1, "error"]
+    pd.testing.assert_frame_equal(redetect(rows, tmp_path / "tables", cfg.hits), rows)
+    none = redetect(rows, tmp_path / "tables", dataclasses.replace(cfg.hits, max_hitter_dist_frac=-1.0))
+    assert none.loc[0, "pred_frames"] == "" and none.loc[0, "true_frames"] == rows.loc[0, "true_frames"]
 
 
 def test_eval_hits_score_writes_overall_and_per_match_tables(tmp_path):

@@ -74,7 +74,7 @@ def run(args) -> int:
     tracker = make_tracker(tracker_cfg)
     pose = YoloPoseEstimator.from_config(cfg.pose)
     rows = evaluate_rallies(manifest, args.clips_manifest.parent, strokes, homography, tracker, pose, cfg, args.out,
-                            progress=lambda s: print(s, flush=True))
+                            progress=lambda s: print(s, flush=True), tables=args.tables)
     print(f"rallies: {len(rows)}, with errors: {(rows['error'] != '').sum()}")
     return 0
 
@@ -130,6 +130,7 @@ def main() -> int:
     r.add_argument("--tracker-weights", type=Path, help="override the tracker weights in --config")
     r.add_argument("--pose-weights", help="override the pose weights in --config")
     r.add_argument("--out", type=Path, default=Path("outputs/hits/hits_eval.csv"))
+    r.add_argument("--tables", type=Path, help="also save each rally's frames table in this folder")
     r.add_argument("--matches", nargs="*")
     r.add_argument("--limit-rallies", type=int, default=None, help="first N rallies per match (checks)")
     s = sub.add_parser("score")
