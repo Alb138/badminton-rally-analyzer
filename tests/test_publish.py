@@ -45,9 +45,10 @@ def test_requirements_are_the_projects_at_the_versions_it_was_tested_with():
     names = [re.split(r"[=<>\[ ]", line)[0] for line in lines]
     assert all(re.fullmatch(r"[a-z0-9-]+==[0-9.]+", line) for line in lines), lines  # and no "+cu128" builds
     assert "torch==2.11.0" in lines  # supported by ZeroGPU
-    assert {"torchvision", "ultralytics", "spaces", "numpy", "opencv-python"} <= set(names)
+    assert {"torchvision", "ultralytics", "numpy", "opencv-python"} <= set(names)
     assert "yt-dlp" not in names  # only for downloading training videos
     assert "gradio" not in names  # the Space's own setting picks its version
+    assert "spaces" not in names  # Hugging Face installs its own version; asking for another stops the build
 
 
 def test_the_page_header_is_what_hugging_face_expects(tmp_path, examples):

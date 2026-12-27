@@ -19,12 +19,14 @@ MADE_BY = ".made_by_publish_py"
 
 
 def requirements() -> str:
-    """The project's packages at the versions in uv.lock, so a rebuild of the page can't change them."""
+    """The project's packages at the versions in uv.lock, so a rebuild of the page can't change them.
+
+    Without ``spaces``: Hugging Face installs its own version, and asking for another one stops the build."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     version = {p["name"]: p["version"].split("+")[0] for p in lock["package"]}  # without "+cu128", a build for this laptop
     names = [dep.split(">=")[0].strip() for dep in project["dependencies"]]
-    return "\n".join(f"{n}=={version[n]}" for n in ["spaces", *names] if n not in NOT_ON_THE_PAGE) + "\n"
+    return "\n".join(f"{n}=={version[n]}" for n in names if n not in NOT_ON_THE_PAGE) + "\n"
 
 
 def model_card() -> str:

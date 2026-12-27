@@ -83,7 +83,7 @@ requires-dist = [
     { name = "pycocotools", marker = "extra == 'tracknetv3'", specifier = ">=2.0.11" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pyyaml", specifier = ">=6" },
-    { name = "spaces", marker = "extra == 'dev'", specifier = "==0.53.0" },
+    { name = "spaces", marker = "extra == 'dev'", specifier = "==0.52.1" },
     { name = "torch", specifier = ">=2.5", index = "https://download.pytorch.org/whl/cu128" },
     { name = "torchvision", specifier = ">=0.20", index = "https://download.pytorch.org/whl/cu128" },
     { name = "ultralytics", specifier = ">=8.4.213" },
@@ -1272,7 +1272,7 @@ wheels = [
 
 [[package]]
 name = "spaces"
-version = "0.53.0"
+version = "0.52.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
@@ -1280,9 +1280,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/55/30/4495a8bfcb57983cea6565bc8ffe56aea85ba124cd428e77ce9f75887adf/spaces-0.53.0.tar.gz", hash = "sha256:ab2b2ef2e680284d726a92f5f177bf1314e960dd06a75b91571129f889aa38b6", size = 94807, upload-time = "2026-11-20T12:17:02.194Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d4/ce/dedc9e624ef4c65a05d6f75858278a45f66f7d88199f6dbe883f68484ad3/spaces-0.52.1.tar.gz", hash = "sha256:c5d6644e2a902838be0dd8798966439e448bc507568c39f3bb1c1bd20ffe6a78", size = 92069, upload-time = "2026-11-16T15:13:43.873Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/6f/a89f80e78c033b01f10f887f8ea70a8659d2de977e3a82da2a8dd45deb4b/spaces-0.53.0-py3-none-any.whl", hash = "sha256:8c0b91002ba0e1d8cbd4031fcc6b258654d828200282ea451fc108e004ee8ac2", size = 120788, upload-time = "2026-11-20T12:17:03.359Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/a5/04979811ad79457a9469369acd69703fdd45017ebac6c34a87e3db99492e/spaces-0.52.1-py3-none-any.whl", hash = "sha256:ac9b44091784c8d16dccc83f06ed2ecf8e9cab03580fc0760ed6e38dae6735c4", size = 116584, upload-time = "2026-11-16T15:13:45.088Z" },
 ]
 
 [[package]]
