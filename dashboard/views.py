@@ -7,7 +7,7 @@ import altair as alt
 import numpy as np
 import pandas as pd
 
-from badminton_analyzer.analytics.players import LANDING_ZONES, POINT_SOURCES, RALLY_SHOTS
+from badminton_analyzer.analytics.players import LANDING_ZONES, POINT_SOURCES, RALLY_SHOTS, profile_gaps
 from badminton_analyzer.analytics.style import (
     DENSITY_STEPS, DOUBLES_LONG_SERVICE_M, ENDING_NAMES, GRID, PLAYER_COLOURS, SHOT_NAMES, TEXT, TEXT_2,
 )
@@ -70,6 +70,14 @@ def players(matches: pd.DataFrame, event: str) -> dict[str, int]:
 def match_title(m) -> str:
     day = pd.Timestamp(m.date)
     return f"{name(m.winner)} beat {name(m.loser)}, {m.tournament} {m.round} ({day.day} {day:%b %Y})"
+
+
+def gaps(kind: str, data: Data, who: tuple[str, str]) -> pd.DataFrame:
+    """The first player's shares minus the second's. The resampling always takes the two in one order, the analysis
+    page's for its own pair, so swapping them only flips the signs."""
+    fixed = tuple(sorted(who, reverse=True))
+    out = profile_gaps(kind, data.rallies if kind == "source" else data.strokes, fixed)
+    return out if fixed == who else out.assign(diff=-out["diff"], low=-out["high"], high=-out["low"])
 
 
 def verdicts(gaps: pd.DataFrame, kind: str, names: tuple[str, str], n_matches: tuple[int, int]) -> pd.DataFrame:

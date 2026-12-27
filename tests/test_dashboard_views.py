@@ -138,3 +138,10 @@ def test_the_legend_is_page_text_that_can_wrap(data):
     assert "Ann &lt;b&gt;" in html and "Bea" in html and all(c in html for c in views.PLAYER_COLOURS)
     mix = shot_mix(data.strokes, (AXELSEN, CHOU))
     assert views.share_bars(mix, "shot").to_dict()["layer"][0]["encoding"]["color"]["legend"] is None
+
+
+def test_swapping_the_players_only_flips_the_signs(data):
+    one = views.gaps("shot", data, (AXELSEN, CHOU)).set_index("shot")
+    other = views.gaps("shot", data, (CHOU, AXELSEN)).set_index("shot")
+    assert [round(100 * v, 1) for v in one.loc["lob"]] == [12.7, 8.4, 16.9]  # as on the analysis page
+    assert np.allclose(one[["diff", "low", "high"]], -other[["diff", "high", "low"]])

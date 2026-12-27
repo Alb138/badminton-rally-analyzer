@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))  # on Streamlit's servers the project itse
 import views  # noqa: E402
 
 from badminton_analyzer.analytics.players import (  # noqa: E402
-    landing_zones, landings, point_sources, profile_gaps, shot_mix,
+    landing_zones, landings, point_sources, shot_mix,
 )
 from badminton_analyzer.analytics.style import EVENT_NAMES  # noqa: E402
 
@@ -44,8 +44,7 @@ def profile(kind: str, who: tuple[str, ...]) -> pd.DataFrame:
 
 @st.cache_data
 def gaps(kind: str, who: tuple[str, str]) -> pd.DataFrame:
-    d = data()
-    return profile_gaps(kind, d.rallies if kind == "source" else d.strokes, who)
+    return views.gaps(kind, data(), who)
 
 
 def matches_text(n: int) -> str:
