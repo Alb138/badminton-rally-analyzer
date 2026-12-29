@@ -55,7 +55,7 @@ def load_model(path: str) -> HitNet:
 class HitModelParams:
     weights: str = ""  # "": the ones that come with the package
     threshold: float = 0.35  # how sure to be; chosen on validation matches (docs/results/hits.md)
-    min_gap_s: float = 0.27  # of hits closer together than this, only the surest is kept
+    min_gap_s: float = 0.33  # of hits closer together than this, only the surest is kept
 
 
 @torch.no_grad()

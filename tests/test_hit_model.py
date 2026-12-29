@@ -55,7 +55,7 @@ def test_find_hits_uses_the_rule_or_the_model_named_in_the_config():
     frames = build_frames(61, PATH, NEAR, FAR)
     pd.testing.assert_frame_equal(find_hits(frames, 30.0, 720, HitParams()), detect_hits(frames, 30.0, 720, HitParams()))
     params = load_pipeline_config(CONFIG).hits
-    assert isinstance(params, HitModelParams)
+    assert params == HitModelParams()  # the file and the defaults say the same
     hits = find_hits(frames, 30.0, 720, params)
     assert list(hits.columns) == ["hit_frame", "hitter"] and hits["hit_frame"].dtype == np.int64
     # Nothing reaches a threshold of 1; the table keeps its columns.

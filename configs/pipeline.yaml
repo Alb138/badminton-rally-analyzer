@@ -18,7 +18,7 @@ tracker:
 pose: {weights: third_party/weights/yolov8m-pose.pt, conf: 0.3, imgsz: 1280, side_margin_m: 0.75, end_margin_m: 2.0}
 # Finding the hits: a small trained model (weights come with the package), or the rule it replaced; both had their
 # settings chosen on the validation matches (docs/results/hits.md).
-hits: {kind: model, threshold: 0.35, min_gap_s: 0.27}
+hits: {kind: model, threshold: 0.35, min_gap_s: 0.33}
 # hits: {kind: rule, min_gap_s: 0.25, min_turn_deg: 60.0, max_hitter_dist_frac: 0.09, smooth_window: 1, max_gap_s: 0.4, serve_speed_frac: 0.2, bbox_top_extend: 0.3, jump_ratio: 1.75, jump_speed_frac: 0.5, jump_window_s: 0.1, merge_same_hitter_s: 0.45}
 render: {trail_length: 8, label_duration_s: 0.7, inset_width_frac: 0.18}
 # Shot type per hit (Phase 3). The video model, chosen on validation macro-F1 (0.762 vs 0.674 for the pose
