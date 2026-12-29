@@ -3,14 +3,16 @@ import dataclasses
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from badminton_analyzer.court import COURT_LENGTH_M, image_to_court
+from badminton_analyzer.hits import HitParams
 from badminton_analyzer.hit_eval import (calibration_from_corners, hitter_side, match_hits, score_hits,
                                          true_hits_for_rally)
-from badminton_analyzer.pipeline import build_frames_table, load_pipeline_config, run_pipeline
+from badminton_analyzer.pipeline import build_frames_table, run_pipeline
 from badminton_analyzer.court import calibrate
 from badminton_analyzer.shots import UnknownShotClassifier
-from tests.helpers import CLICKS_160, CONFIG, FakePose, FakeTracker, make_video
+from tests.helpers import CLICKS_160, CONFIG, FakePose, FakeTracker, make_video, rule_config
 
 FUZHOU = {"upleft_x": 407.6, "upright_x": 867.0, "downleft_x": 307.2, "downright_x": 973.0,
           "upleft_y": 308.6, "upright_y": 307.4, "downleft_y": 671.2, "downright_y": 669.4}
@@ -59,7 +61,7 @@ def test_score_hits_counts_and_hitter_accuracy():
 
 def test_build_frames_table_matches_run_pipeline(tmp_path):
     video = make_video(tmp_path / "rally.mp4", n_frames=60)
-    cfg = load_pipeline_config(CONFIG)
+    cfg = rule_config()
     out = run_pipeline(video, calibrate(CLICKS_160), tmp_path / "out", FakeTracker(), FakePose(),
                        UnknownShotClassifier(), cfg)
     frames = build_frames_table(video, calibrate(CLICKS_160), FakeTracker(), FakePose(), cfg)
@@ -78,7 +80,7 @@ def test_evaluate_rallies_writes_one_row_per_rally_and_resumes(tmp_path):
                             "frame_num": [260, 280, 1260], "time": ["0:00:10", "0:00:11", "0:00:50"], "player_location_x": [640.0, 640.0, 640.0],
                             "player_location_y": [650.0, 320.0, 650.0]})
     homography = pd.DataFrame([FUZHOU], index=["M"])
-    cfg = load_pipeline_config(CONFIG)
+    cfg = rule_config()
     out = tmp_path / "hits_eval.csv"
     rows = evaluate_rallies(manifest, tmp_path / "clips", strokes, homography, FakeTracker(), FakePose(), cfg, out,
                             progress=None)
@@ -102,7 +104,7 @@ def test_saved_tables_give_the_same_hits_without_the_videos(tmp_path):
                              for r in (1, 2)])
     strokes = pd.DataFrame({"match_id": "M", "set_id": "set1", "rally": [1, 2], "ball_round": 1, "frame_num": [260, 1260], "time": ["0:00:10", "0:00:50"],
                             "player_location_x": 640.0, "player_location_y": 650.0})
-    cfg = load_pipeline_config(CONFIG)
+    cfg = rule_config()
     rows = evaluate_rallies(manifest, tmp_path / "clips", strokes, pd.DataFrame([FUZHOU], index=["M"]), FakeTracker(), FakePose(), cfg,
                             tmp_path / "hits_eval.csv", progress=None, tables=tmp_path / "tables")
     assert rows.loc[0, "pred_frames"] != "" and rows.loc[1, "error"]
@@ -146,10 +148,23 @@ def test_eval_hits_redetect_scores_a_new_rule_from_saved_tables(tmp_path):
                                                    "hits": {"old": 1}, "date": "2026-12-28"}), encoding="utf-8")
     root = Path(__file__).parents[1]
     run = lambda *a: subprocess.run([sys.executable, "scripts/eval_hits.py", *map(str, a)], cwd=root, check=True, capture_output=True, text=True)
-    run("redetect", "--input", src / "hits_eval.csv", "--tables", src / "tables", "--out", out)
+    config = tmp_path / "rule.yaml"
+    raw = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    config.write_text(yaml.safe_dump({**raw, "hits": {"kind": "rule"}}), encoding="utf-8")
+    run("redetect", "--input", src / "hits_eval.csv", "--tables", src / "tables", "--config", config, "--out", out)
     row = pd.read_csv(out, dtype=str).iloc[0]
     assert row["pred_hitters"] == "far near" and row["true_frames"] == "0 30"
     info = json.loads((out.parent / "hits_run.json").read_text(encoding="utf-8"))
-    assert info["hits"] == dataclasses.asdict(load_pipeline_config(CONFIG).hits) and info["commit"] == "abc1234" and info["hits_commit"]
+    assert info["hits"] == dataclasses.asdict(HitParams()) and info["commit"] == "abc1234" and info["hits_commit"]
     run("score", "--input", out, "--out", tmp_path / "hits.md")
     assert f"hits found from its saved tables with the rule at commit {info['hits_commit']}" in (tmp_path / "hits.md").read_text(encoding="utf-8")
+
+
+def test_shares_cover_every_match_once_with_about_the_same_work():
+    from badminton_analyzer.hit_eval import share_of_matches
+    manifest = pd.DataFrame({"match_id": ["A"] * 3 + ["B"] * 2 + ["C", "D"], "clip_frames": [300, 300, 300, 400, 300, 500, 200]})
+    parts = [share_of_matches(manifest, i, 2) for i in (1, 2)]
+    assert sorted(parts[0] + parts[1]) == ["A", "B", "C", "D"]
+    frames = manifest.groupby("match_id")["clip_frames"].sum()
+    assert abs(frames[parts[0]].sum() - frames[parts[1]].sum()) <= 200
+    assert share_of_matches(manifest, 1, 1) == ["A", "B", "C", "D"]

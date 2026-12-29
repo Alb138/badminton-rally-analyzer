@@ -10,6 +10,16 @@ from badminton_analyzer.schema import empty_frames_table
 
 CONFIG = Path(__file__).parents[1] / "configs" / "pipeline.yaml"
 
+
+def rule_config():
+    """The project's settings with the hit rule: the drawn shuttle paths in these tests don't fool the trained model."""
+    import dataclasses
+
+    from badminton_analyzer.hits import HitParams
+    from badminton_analyzer.pipeline import load_pipeline_config
+    return dataclasses.replace(load_pipeline_config(CONFIG), hits=HitParams())
+
+
 # Court corner clicks, ordered far_left, far_right, near_right, near_left.
 CLICKS_160 = [(40, 20), (120, 20), (150, 85), (10, 85)]
 CLICKS_720 = [(400, 200), (880, 200), (1100, 650), (180, 650)]

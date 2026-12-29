@@ -103,6 +103,15 @@ def _nearest_player(row: pd.Series, x: float, y: float, p: HitParams) -> tuple[s
     return best
 
 
+def find_hits(frames: pd.DataFrame, fps: float, frame_height: int, params) -> pd.DataFrame:
+    """The hits of a rally, by the trained model (HitModelParams) or by the rule below (HitParams)."""
+    if isinstance(params, HitParams):
+        return detect_hits(frames, fps, frame_height, params)
+    from badminton_analyzer.hitmodel.model import find_hits_with_model  # torch-heavy; only when needed
+
+    return find_hits_with_model(frames, fps, frame_height, params)
+
+
 def detect_hits(frames: pd.DataFrame, fps: float, frame_height: int, params: HitParams) -> pd.DataFrame:
     rows = frames.set_index("frame")
     max_dist = params.max_hitter_dist_frac * frame_height

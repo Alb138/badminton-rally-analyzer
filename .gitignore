@@ -6,6 +6,7 @@ __pycache__/
 /third_party/
 /outputs/
 *.pt
+!/src/badminton_analyzer/hitmodel/hit_model.pt
 *.mp4
 !/dashboard/static/rallies/*.mp4
 mlruns/

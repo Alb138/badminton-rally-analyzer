@@ -1,6 +1,5 @@
 from badminton_analyzer.hits import HitParams, detect_hits
-from badminton_analyzer.pipeline import load_pipeline_config
-from tests.helpers import CONFIG, build_frames, polyline
+from tests.helpers import build_frames, polyline
 
 NEAR, FAR = (600, 450, 680, 610), (610, 150, 670, 270)
 
@@ -64,10 +63,6 @@ def test_a_hit_is_found_across_a_short_tracking_gap():
     got = hits_of({**down, **up}, 61)
     assert [h for _, h in got] == ["far", "near"] and abs(got[1][0] - 30) <= 2
     assert hits_of({**down, **up}, 61, max_gap_s=0.1) == [(0, "far")]
-
-
-def test_the_config_file_uses_the_tuned_settings():
-    assert load_pipeline_config(CONFIG).hits == HitParams()
 
 
 def test_a_shuttle_that_slows_down_or_speeds_up_slowly_is_not_hit():

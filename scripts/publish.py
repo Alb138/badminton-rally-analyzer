@@ -34,7 +34,8 @@ def model_card() -> str:
 
 
 def assemble(user: str, out: Path, examples: Path) -> Path:
-    """The page's folder: its own files, the package, the configs and the examples. No weights."""
+    """The page's folder: its own files, the package (with its small hit model), the configs and the examples. The two
+    big models are not in it: the page downloads them when it starts."""
     out = Path(out)
     if out.exists():
         if any(out.iterdir()) and not (out / MADE_BY).exists():
@@ -42,7 +43,7 @@ def assemble(user: str, out: Path, examples: Path) -> Path:
         shutil.rmtree(out)
     out.mkdir(parents=True)
     (out / MADE_BY).touch()
-    skip = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pt")
+    skip = shutil.ignore_patterns("__pycache__", "*.pyc")
     shutil.copytree(ROOT / "src" / "badminton_analyzer", out / "badminton_analyzer", ignore=skip)
     shutil.copytree(examples, out / "examples", ignore=skip)
     (out / "configs").mkdir()

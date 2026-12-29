@@ -124,16 +124,26 @@ current commit (push it to GitHub first). Push each with
 | `strokes` | rally-clip dataset | `<match>.npz/.csv` (hitter poses and crops per stroke), `extract_report.csv` | ~4.5 h |
 | `shot_pose` | `strokes` output | `run/`: `best.pt`, `metrics.csv`, `predictions_{val,test}.csv` | ~30 min |
 | `shot_video` | `strokes` output | same as `shot_pose` | ~4 h (19 min per epoch) |
-| `hits` | rally-clip dataset, Phase 2 `tracknet` output (weights hash checked) | `hits_eval.csv`, `hits_run.json` | ~3 h |
+| `hits` | rally-clip dataset, Phase 2 `tracknet` output (weights hash checked) | `val/`, `test/`: `hits_eval.csv`, `hits_run.json`, `tables.tar` | ~3.5 h |
 
-Both training runs leave out the matches in `configs/shuttleset_excluded.yaml` (`train_shots.py --exclude`),
+`hits` also saves every rally's tracking tables (`tables.tar`), and `hits_train` does the same for the training
+matches (~7.5 h, on two GPUs). The hit model learns from those tables, on a laptop in about two minutes:
+
+```bash
+uv run python scripts/train_hits.py --train outputs/kaggle/hits_train/train_1 outputs/kaggle/hits_train/train_2 --val outputs/kaggle/hits/val
+uv run python scripts/eval_hits.py redetect --input outputs/kaggle/hits/test/hits_eval.csv --tables outputs/kaggle/hits/test/tables --out outputs/hits/hits_eval.csv
+```
+
+(Unpack each `tables.tar` into a `tables/` folder beside it first.)
+
+Both shot training runs leave out the matches in `configs/shuttleset_excluded.yaml` (`train_shots.py --exclude`),
 whose YouTube video doesn't line up with the labels.
 
 ### 4. Score (local, from the small CSVs)
 
 ```bash
 uv run python scripts/eval_shots.py --runs pose=outputs/kaggle/shot_pose/run video=outputs/kaggle/shot_video/run
-uv run python scripts/eval_hits.py score --input outputs/kaggle/hits/hits_eval.csv
+uv run python scripts/eval_hits.py score --input outputs/hits/hits_eval.csv
 ```
 
 Results go to `docs/results/shots.md` and `docs/results/hits.md`. To use a shot model in the pipeline,

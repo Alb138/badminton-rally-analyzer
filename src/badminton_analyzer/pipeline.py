@@ -11,7 +11,7 @@ import pandas as pd
 import yaml
 
 from badminton_analyzer.court import CourtCalibration, load_calibration
-from badminton_analyzer.hits import HitParams, detect_hits
+from badminton_analyzer.hits import HitParams, find_hits
 from badminton_analyzer.pose import PoseEstimator, YoloPoseEstimator, extract_players
 from badminton_analyzer.render import RenderParams, render_video
 from badminton_analyzer.report import draw_report
@@ -27,7 +27,7 @@ from badminton_analyzer.video_io import read_video_meta
 class PipelineConfig:
     tracker: dict
     pose: dict
-    hits: HitParams
+    hits: object  # HitModelParams (kind: model) or HitParams (kind: rule)
     render: RenderParams
     shots: dict = field(default_factory=lambda: {"kind": "unknown"})  # kind: unknown | pose | video, weights
 
@@ -41,12 +41,23 @@ class PipelineOutputs:
     video_path: Path
 
 
+def _hit_params(raw: dict):
+    kind = raw.pop("kind", "rule")
+    if kind == "rule":
+        return HitParams(**raw)
+    if kind == "model":
+        from badminton_analyzer.hitmodel.model import HitModelParams  # torch-heavy; only when needed
+
+        return HitModelParams(**raw)
+    raise ValueError(f"hits.kind must be model or rule, not {kind!r}")
+
+
 def load_pipeline_config(path: Path) -> PipelineConfig:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return PipelineConfig(
         tracker=raw["tracker"],
         pose=raw["pose"],
-        hits=HitParams(**raw["hits"]),
+        hits=_hit_params(dict(raw["hits"])),
         render=RenderParams(**raw["render"]),
         shots=raw.get("shots") or {"kind": "unknown"},
     )
@@ -88,7 +99,7 @@ def analyze_rally(video_path: Path, calibration: CourtCalibration, tracker: Shut
     video_path = Path(video_path)
     meta = read_video_meta(video_path)
     frames = build_frames_table(video_path, calibration, tracker, pose, cfg)
-    hits = detect_hits(frames, meta.fps or 30.0, meta.height, cfg.hits)
+    hits = find_hits(frames, meta.fps or 30.0, meta.height, cfg.hits)
     shots = build_shots_table(frames, hits, shot_classifier.classify(video_path, frames, hits))
     validate_shots(shots)
     return frames, shots

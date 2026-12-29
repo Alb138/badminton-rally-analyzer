@@ -7,7 +7,7 @@ Writes:
   and val matches only) plus dataset-metadata.json for a private dataset. The training kernels
   rebuild their caches from these videos on Kaggle, which is far smaller to upload than the caches.
 - outputs/kaggle_push/<run>/: kernel script + kernel-metadata.json for `kaggle kernels push`, pinned to the
-  current commit (Phase 2: tracknet, yolo; Phase 3: strokes, shot_pose, shot_video, hits).
+  current commit (Phase 2: tracknet, yolo; Phase 3: strokes, shot_pose, shot_video, hits; hits_train: the same tables for the training matches).
 See docs/training.md.
 """
 import argparse
@@ -33,6 +33,8 @@ class Kernel:
     datasets: tuple[str, ...] = ()  # private datasets it reads (slugs, without the owner)
     reads: tuple[str, ...] = ()  # other kernels whose outputs it reads (slugs, without the owner)
     weights_from: tuple[str, ...] = ()  # kernels whose trained weights it reads; never the -smoke versions
+    folder: str = ""  # under kaggle/, when it isn't the run's name
+    train: bool = False  # sets TRAIN in the script
 
 
 KERNELS = {
@@ -46,6 +48,8 @@ KERNELS = {
                          reads=("badminton-shuttleset-strokes",)),
     "hits": Kernel("hits_kernel.py", "badminton-hit-eval", gpu=True, datasets=(RALLIES,),
                    weights_from=("badminton-tracknet-train",)),
+    "hits_train": Kernel("hits_kernel.py", "badminton-hit-train-tables", gpu=True, datasets=(RALLIES,),
+                         weights_from=("badminton-tracknet-train",), folder="hits", train=True),
 }
 
 
@@ -102,8 +106,10 @@ def main() -> int:
         k = KERNELS[name]
         dst = args.out / name
         dst.mkdir(parents=True, exist_ok=True)
-        code = (Path("kaggle") / name / k.code_file).read_text(encoding="utf-8")
+        code = (Path("kaggle") / (k.folder or name) / k.code_file).read_text(encoding="utf-8")
         code = re.sub(r'^REF = "[^"]*"', f'REF = "{commit}"', code, count=1, flags=re.M)
+        if k.train:
+            code = code.replace("\nTRAIN = False", "\nTRAIN = True", 1)
         if args.smoke:
             code = code.replace("SMOKE = False", "SMOKE = True", 1)
         (dst / k.code_file).write_text(code, encoding="utf-8")

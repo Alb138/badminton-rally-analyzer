@@ -43,6 +43,9 @@ badminton-analyze = "badminton_analyzer.pipeline:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+badminton_analyzer = ["hitmodel/*.pt"]
+
 [tool.uv.sources]
 torch = { index = "pytorch-cu128" }
 torchvision = { index = "pytorch-cu128" }
