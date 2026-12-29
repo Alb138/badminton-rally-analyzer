@@ -1,5 +1,5 @@
 """Training the hit model on saved frames tables (scripts/eval_hits.py run --tables) and ShuttleSet's labelled hits."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +9,8 @@ from torch.nn import functional as F
 
 from badminton_analyzer.hit_eval import match_hits, table_path
 from badminton_analyzer.hitmodel.features import Track, features, track_from_frames
-from badminton_analyzer.hitmodel.model import HitNet, likelihoods, peaks
+from badminton_analyzer.hitmodel.model import HitModelParams, HitNet, likelihoods, peaks
+from badminton_analyzer.court import COURT_WIDTH_M
 from badminton_analyzer.schema import PLAYER_IDS
 
 SPREAD = 1.5  # frames around a labelled hit that still count as partly right
@@ -21,6 +22,7 @@ class Rally:
     track: Track
     hits: list[int]  # rows of the track
     sides: list[str]  # near, far or ? (unknown)
+    strokes: list[tuple[str, str]] = field(default_factory=list)  # (ShuttleSet's id, shot type) per hit, to train shot names
 
 
 def load_rallies(folder: Path) -> list[Rally]:
@@ -38,8 +40,9 @@ def cut(r: Rally, start: int, end: int) -> Rally:
     t = r.track
     keep = [i for i, h in enumerate(r.hits) if start <= h < end]
     track = replace(t, visible=t.visible[start:end], shuttle=t.shuttle[start:end], boxes=t.boxes[start:end],
-                    found=t.found[start:end], arms=t.arms[start:end])
-    return Rally(r.match_id, track, [r.hits[i] - start for i in keep], [r.sides[i] for i in keep])
+                    found=t.found[start:end], arms=t.arms[start:end], court=t.court[start:end])
+    return Rally(r.match_id, track, [r.hits[i] - start for i in keep], [r.sides[i] for i in keep],
+                 [r.strokes[i] for i in keep] if r.strokes else [])
 
 
 def between_first_and_last(r: Rally, rng: np.random.Generator) -> Rally | None:
@@ -56,7 +59,8 @@ def between_first_and_last(r: Rally, rng: np.random.Generator) -> Rally | None:
 def _mirrored(t: Track) -> Track:
     boxes = t.boxes[..., [2, 1, 0, 3]] * np.array([-1, 1, -1, 1], np.float32)
     flip = np.array([-1, 1], np.float32)
-    return replace(t, shuttle=t.shuttle * flip, boxes=boxes, arms=t.arms[:, :, [1, 0, 3, 2, 5, 4]] * flip)
+    court = t.court * flip + np.array([COURT_WIDTH_M, 0], np.float32)
+    return replace(t, shuttle=t.shuttle * flip, boxes=boxes, arms=t.arms[:, :, [1, 0, 3, 2, 5, 4]] * flip, court=court)
 
 
 def augment(r: Rally, rng: np.random.Generator) -> Rally:
@@ -129,10 +133,11 @@ def fit(rallies: list[Rally], epochs: int = 16, batch: int = 16, lr: float = 3e-
     return net.eval()
 
 
-def score(rallies: list[Rally], found: list[np.ndarray], threshold: float, min_gap_s: float, tolerance: int = 5) -> dict:
+def score(rallies: list[Rally], found: list[np.ndarray], threshold: float, min_gap_s: float, tolerance: int = 5,
+          same_player_s: float = HitModelParams.same_player_s) -> dict:
     tp = fp = fn = right = known = 0
     for r, p in zip(rallies, found):
-        hits = peaks(p, threshold, max(1, round(min_gap_s * r.track.fps)))
+        hits = peaks(p, threshold, max(1, round(min_gap_s * r.track.fps)), round(same_player_s * r.track.fps))
         a, b, c, pairs = match_hits([h for h, _ in hits], r.hits, tolerance)
         tp, fp, fn = tp + a, fp + b, fn + c
         who, side = dict(hits), dict(zip(r.hits, r.sides))
