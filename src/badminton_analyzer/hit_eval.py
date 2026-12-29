@@ -59,12 +59,29 @@ def _words(s) -> list[str]:
 EVAL_COLUMNS = ["match_id", "set_id", "rally", "true_frames", "true_sides", "pred_frames", "pred_hitters", "error"]
 
 
+def _table(folder: Path, match_id: str, set_id: str, rally) -> Path:
+    return Path(folder) / match_id / f"{set_id}_{rally}.parquet"
+
+
+def redetect(rows: pd.DataFrame, tables: Path, params) -> pd.DataFrame:
+    """The same rallies with hits found again from their saved tables, to try a rule without the videos or a GPU."""
+    from badminton_analyzer.hits import detect_hits
+
+    out = rows.copy()
+    for i, r in rows[rows["error"] == ""].iterrows():
+        t = pd.read_parquet(_table(tables, r["match_id"], r["set_id"], r["rally"]))
+        hits = detect_hits(t, float(t["fps"].iloc[0]), int(t["height"].iloc[0]), params)
+        out.loc[i, ["pred_frames", "pred_hitters"]] = [" ".join(map(str, hits["hit_frame"])), " ".join(hits["hitter"])]
+    return out
+
+
 def evaluate_rallies(manifest: pd.DataFrame, clips_root: Path, strokes: pd.DataFrame, homography: pd.DataFrame,
-                     tracker, pose, cfg, out_csv: Path, progress=print) -> pd.DataFrame:
+                     tracker, pose, cfg, out_csv: Path, progress=print, tables: Path | None = None) -> pd.DataFrame:
     """Run tracker + pose + hit detection on each rally clip; one hits_eval.csv row per rally.
 
     Rows already in ``out_csv`` are kept and skipped (so a stopped run can continue). Sides are written
-    as near / far / ? (unknown), space-separated, aligned with the frames.
+    as near / far / ? (unknown), space-separated, aligned with the frames. With ``tables``, each rally's frames
+    table is saved there for ``redetect``.
     """
     from badminton_analyzer.hits import detect_hits
     from badminton_analyzer.pipeline import build_frames_table
@@ -91,6 +108,10 @@ def evaluate_rallies(manifest: pd.DataFrame, clips_root: Path, strokes: pd.DataF
             true, sides = true_hits_for_rally(rally, fps_of[r.match_id], r.start_s, meta.fps, cal,
                                               meta.width, meta.height)
             frames = build_frames_table(clip, cal, tracker, pose, cfg)
+            if tables:
+                path = _table(tables, r.match_id, r.set_id, r.rally)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                frames.assign(fps=meta.fps, height=meta.height).to_parquet(path, index=False)
             hits = detect_hits(frames, meta.fps, meta.height, cfg.hits)
             row.update(true_frames=" ".join(map(str, true)), true_sides=" ".join(s or "?" for s in sides),
                        pred_frames=" ".join(map(str, hits["hit_frame"])), pred_hitters=" ".join(hits["hitter"]))

@@ -1,3 +1,5 @@
+import dataclasses
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -93,6 +95,22 @@ def test_evaluate_rallies_writes_one_row_per_rally_and_resumes(tmp_path):
     assert len(again) == 2
 
 
+def test_saved_tables_give_the_same_hits_without_the_videos(tmp_path):
+    from badminton_analyzer.hit_eval import evaluate_rallies, redetect
+    make_video(tmp_path / "clips" / "M" / "00010.000.mp4", n_frames=60, size=(160, 90), fps=25.0)
+    manifest = pd.DataFrame([{"match_id": "M", "set_id": "set1", "rally": r, "start_s": 10.0, "file": f"M/000{r}0.000.mp4", "status": "ok"}
+                             for r in (1, 2)])
+    strokes = pd.DataFrame({"match_id": "M", "set_id": "set1", "rally": [1, 2], "ball_round": 1, "frame_num": [260, 1260], "time": ["0:00:10", "0:00:50"],
+                            "player_location_x": 640.0, "player_location_y": 650.0})
+    cfg = load_pipeline_config(CONFIG)
+    rows = evaluate_rallies(manifest, tmp_path / "clips", strokes, pd.DataFrame([FUZHOU], index=["M"]), FakeTracker(), FakePose(), cfg,
+                            tmp_path / "hits_eval.csv", progress=None, tables=tmp_path / "tables")
+    assert rows.loc[0, "pred_frames"] != "" and rows.loc[1, "error"]
+    pd.testing.assert_frame_equal(redetect(rows, tmp_path / "tables", cfg.hits), rows)
+    none = redetect(rows, tmp_path / "tables", dataclasses.replace(cfg.hits, max_hitter_dist_frac=-1.0))
+    assert none.loc[0, "pred_frames"] == "" and none.loc[0, "true_frames"] == rows.loc[0, "true_frames"]
+
+
 def test_eval_hits_score_writes_overall_and_per_match_tables(tmp_path):
     import subprocess
     import sys
@@ -109,3 +127,29 @@ def test_eval_hits_score_writes_overall_and_per_match_tables(tmp_path):
     text = out.read_text(encoding="utf-8")
     assert "| all rallies | 3 | 2 | 1 | 2 | 0.667 | 0.500 | 0.571 | 0.500 (2) |" in text
     assert "| A |" in text and "| B |" in text and "<!-- results:start -->" in text
+
+
+def test_eval_hits_redetect_scores_a_new_rule_from_saved_tables(tmp_path):
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+    from tests.helpers import build_frames, polyline
+    src, out = tmp_path / "run", tmp_path / "new" / "hits_eval.csv"
+    table = src / "tables" / "A" / "set1_1.parquet"
+    table.parent.mkdir(parents=True)
+    path = polyline([(0, (640, 200)), (30, (640, 470)), (60, (640, 200))])
+    build_frames(61, path, (600, 450, 680, 610), (610, 150, 670, 270)).assign(fps=30.0, height=720).to_parquet(table)
+    pd.DataFrame({"match_id": ["A"], "set_id": "set1", "rally": 1, "true_frames": "0 30", "true_sides": "far near",
+                  "pred_frames": "", "pred_hitters": "", "error": ""}).to_csv(src / "hits_eval.csv", index=False)
+    (src / "hits_run.json").write_text(json.dumps({"tracker": {"kind": "tracknet"}, "pose_weights": "p.pt", "commit": "abc1234",
+                                                   "hits": {"old": 1}, "date": "2026-12-28"}), encoding="utf-8")
+    root = Path(__file__).parents[1]
+    run = lambda *a: subprocess.run([sys.executable, "scripts/eval_hits.py", *map(str, a)], cwd=root, check=True, capture_output=True, text=True)
+    run("redetect", "--input", src / "hits_eval.csv", "--tables", src / "tables", "--out", out)
+    row = pd.read_csv(out, dtype=str).iloc[0]
+    assert row["pred_hitters"] == "far near" and row["true_frames"] == "0 30"
+    info = json.loads((out.parent / "hits_run.json").read_text(encoding="utf-8"))
+    assert info["hits"] == dataclasses.asdict(load_pipeline_config(CONFIG).hits) and info["commit"] == "abc1234" and info["hits_commit"]
+    run("score", "--input", out, "--out", tmp_path / "hits.md")
+    assert f"hits found from its saved tables with the rule at commit {info['hits_commit']}" in (tmp_path / "hits.md").read_text(encoding="utf-8")
