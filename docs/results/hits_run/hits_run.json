@@ -6,18 +6,21 @@
     "threshold": "0.5"
   },
   "tracker_weights_sha256": "fe5de428c59a23943e0eca1649c2fdcedbd6a2b5ef520e60dc13f1e019419307",
-  "pose_weights": "yolov8m-pose.pt",
+  "pose_weights": "/tmp/yolov8m-pose.pt",
   "pose_imgsz": 1280,
-  "commit": "5cdc54f",
+  "commit": "dfe493a",
   "hits": {
     "min_gap_s": 0.25,
-    "min_turn_deg": 45.0,
-    "max_hitter_dist_frac": 0.12,
-    "smooth_window": 3,
-    "max_gap_s": 0.1,
+    "min_turn_deg": 60.0,
+    "max_hitter_dist_frac": 0.09,
+    "smooth_window": 1,
+    "max_gap_s": 0.4,
     "serve_speed_frac": 0.2,
     "bbox_top_extend": 0.3,
-    "merge_same_hitter_s": 0.6
+    "jump_ratio": 1.75,
+    "jump_speed_frac": 0.5,
+    "jump_window_s": 0.1,
+    "merge_same_hitter_s": 0.45
   },
   "split": "test",
   "matches": [
@@ -28,5 +31,7 @@
     "Kento_MOMOTA_CHOU_Tien_Chen_KOREA_OPEN_2019_Final",
     "Viktor_AXELSEN_NG_Ka_Long_Angus_Malaysia_Masters_2020_SemiFinals"
   ],
-  "date": "2026-12-25"
+  "date": "2026-12-28",
+  "hits_commit": "2e201a6",
+  "hits_date": "2026-12-29"
 }

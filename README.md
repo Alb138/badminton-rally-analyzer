@@ -17,7 +17,7 @@ Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-1
 
 ![Rally report for one 13-second rally](docs/results/rally_report_example.png)
 
-This one is from a test match the shuttle tracker never trained on. The report leads with movement because player positions are the more reliable part. It only ever counts shots as "found", since the pipeline misses about 4 in 10 (see hit detection below), and it warns when a player was missed so often that the distance is probably too low. Distances are estimates: there are no labels to check them against frame by frame.
+This one is from a test match the shuttle tracker never trained on. The report leads with movement because player positions are the more reliable part. It only ever counts shots as "found", since the pipeline misses about 1 in 7 (see hit detection below), and it warns when a player was missed so often that the distance is probably too low. Distances are estimates: there are no labels to check them against frame by frame.
 
 Positions were checked against ShuttleSet's hand labels at 4,808 hits in 6 held-out matches:
 
@@ -70,17 +70,21 @@ Two training matches were left out because their YouTube video doesn't line up w
 
 ## Hit detection results
 
-The pipeline finds hits with a simple rule: a sharp turn in the tracked shuttle path next to a player. Scored against ShuttleSet's 4,956 labelled hits in the same 6 test matches (485 rallies), with a ±5 frame tolerance:
+The pipeline finds hits with a simple rule: the tracked shuttle turns sharply, or suddenly speeds up, next to a player. Scored against ShuttleSet's 4,956 labelled hits in the same 6 test matches (485 rallies), with a ±5 frame tolerance:
 
 | Precision | Recall | F1 | Hitter side right |
 | --- | --- | --- | --- |
-| 0.915 | 0.597 | 0.722 | 0.912 |
+| 0.891 | 0.854 | 0.872 | 0.919 |
 
-When it reports a hit there almost always was one, but it misses about 4 in 10. Most misses come from:
-- **The far player:** recall 0.52 against 0.71 for the near player. Far from the camera, the shuttle is small and its turn spans only a few pixels.
-- **Serves and rally-ending shots:** recall 0.40 and 0.44. At the start the shuttle often isn't tracked yet, and at the end there is no turn to see.
+The first version only looked for sharp turns and found 60% of hits, but just 26% of smashes: a smash sends a falling shuttle further down, much faster but with hardly a turn. Adding the jump in speed, with settings tuned on 6 validation matches, took smashes to 86% and F1 from 0.722 to 0.872 on the same test rallies.
 
-A shot the pipeline misses gets no label, and a hit given to the wrong player gets a label for that player's crop. A learned hit detector is the clear next step. Details: [`docs/results/hits.md`](docs/results/hits.md).
+It still misses about 1 in 7 hits. Most of those are:
+- **The far player's:** recall 0.83 against 0.92 for the near player. Far from the camera, the shuttle is small.
+- **The first shot of a rally:** recall 0.59. The shuttle often isn't tracked yet.
+
+About 1 in 9 reported hits isn't real, often just after the rally has ended.
+
+A shot the pipeline misses gets no label, and a hit given to the wrong player gets a label for that player's crop. Details: [`docs/results/hits.md`](docs/results/hits.md).
 
 ## What the labels show: how professional singles is won
 
@@ -105,7 +109,7 @@ rally.mp4
   ├─ YOLOv8-pose ────────────► keypoints for the 2 on-court players (filtered by court area)
   ├─ court homography ───────► player feet + hit points in court coordinates (metres)
   │   (4 clicked corners)
-  ├─ hit detection ──────────► hit frames (shuttle direction change next to a player)
+  ├─ hit detection ──────────► hit frames (the shuttle turns or speeds up next to a player)
   ├─ shot classifier ────────► shot type per hit
   ├─ stats ──────────────────► rally summary (JSON) and report.png
   └─ renderer ───────────────► annotated.mp4
