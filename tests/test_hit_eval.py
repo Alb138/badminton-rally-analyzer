@@ -127,3 +127,29 @@ def test_eval_hits_score_writes_overall_and_per_match_tables(tmp_path):
     text = out.read_text(encoding="utf-8")
     assert "| all rallies | 3 | 2 | 1 | 2 | 0.667 | 0.500 | 0.571 | 0.500 (2) |" in text
     assert "| A |" in text and "| B |" in text and "<!-- results:start -->" in text
+
+
+def test_eval_hits_redetect_scores_a_new_rule_from_saved_tables(tmp_path):
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+    from tests.helpers import build_frames, polyline
+    src, out = tmp_path / "run", tmp_path / "new" / "hits_eval.csv"
+    table = src / "tables" / "A" / "set1_1.parquet"
+    table.parent.mkdir(parents=True)
+    path = polyline([(0, (640, 200)), (30, (640, 470)), (60, (640, 200))])
+    build_frames(61, path, (600, 450, 680, 610), (610, 150, 670, 270)).assign(fps=30.0, height=720).to_parquet(table)
+    pd.DataFrame({"match_id": ["A"], "set_id": "set1", "rally": 1, "true_frames": "0 30", "true_sides": "far near",
+                  "pred_frames": "", "pred_hitters": "", "error": ""}).to_csv(src / "hits_eval.csv", index=False)
+    (src / "hits_run.json").write_text(json.dumps({"tracker": {"kind": "tracknet"}, "pose_weights": "p.pt", "commit": "abc1234",
+                                                   "hits": {"old": 1}, "date": "2026-12-28"}), encoding="utf-8")
+    root = Path(__file__).parents[1]
+    run = lambda *a: subprocess.run([sys.executable, "scripts/eval_hits.py", *map(str, a)], cwd=root, check=True, capture_output=True, text=True)
+    run("redetect", "--input", src / "hits_eval.csv", "--tables", src / "tables", "--out", out)
+    row = pd.read_csv(out, dtype=str).iloc[0]
+    assert row["pred_hitters"] == "far near" and row["true_frames"] == "0 30"
+    info = json.loads((out.parent / "hits_run.json").read_text(encoding="utf-8"))
+    assert info["hits"] == dataclasses.asdict(load_pipeline_config(CONFIG).hits) and info["commit"] == "abc1234" and info["hits_commit"]
+    run("score", "--input", out, "--out", tmp_path / "hits.md")
+    assert f"hits found from its saved tables with the rule at commit {info['hits_commit']}" in (tmp_path / "hits.md").read_text(encoding="utf-8")
