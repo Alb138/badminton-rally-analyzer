@@ -7,5 +7,6 @@ __pycache__/
 /outputs/
 *.pt
 *.mp4
+!/dashboard/static/rallies/*.mp4
 mlruns/
 wandb/
