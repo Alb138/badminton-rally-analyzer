@@ -10,17 +10,9 @@
   "pose_imgsz": 1280,
   "commit": "dfe493a",
   "hits": {
-    "min_gap_s": 0.25,
-    "min_turn_deg": 60.0,
-    "max_hitter_dist_frac": 0.09,
-    "smooth_window": 1,
-    "max_gap_s": 0.4,
-    "serve_speed_frac": 0.2,
-    "bbox_top_extend": 0.3,
-    "jump_ratio": 1.75,
-    "jump_speed_frac": 0.5,
-    "jump_window_s": 0.1,
-    "merge_same_hitter_s": 0.45
+    "weights": "",
+    "threshold": 0.35,
+    "min_gap_s": 0.33
   },
   "split": "test",
   "matches": [
@@ -32,6 +24,6 @@
     "Viktor_AXELSEN_NG_Ka_Long_Angus_Malaysia_Masters_2020_SemiFinals"
   ],
   "date": "2026-12-28",
-  "hits_commit": "2e201a6",
+  "hits_commit": "9180ab6",
   "hits_date": "2026-12-29"
 }

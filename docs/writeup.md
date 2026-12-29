@@ -18,7 +18,7 @@ So the work was split into parts that can each be measured alone: find the shutt
 
 **A shot classifier.** Again two approaches: one sees only the hitter's skeleton, the other sees video crops of the hitter. Across 8 shot types on 6 held-out matches, video was right 78.7% of the time and the skeleton 68.5%. The skeleton model can't see the racket or the shuttle, and it shows. ([shots](results/shots.md))
 
-**A rule that finds hits:** the shuttle turns sharply, or suddenly speeds up, next to a player. ([hits](results/hits.md))
+**A hit finder.** A small model reads the shuttle's path and both players' movements, and says when each player hits. It finds 97% of hits on the test matches and gives 99.6% of those to the right player. ([hits](results/hits.md))
 
 **A one-page report** for each rally, and an app around it all.
 
@@ -26,9 +26,11 @@ Separately, hand labels from 44 professional matches were used to ask how points
 
 ## What went wrong, and what it taught
 
-**The weakest link wasn't a model.** The two trained models score well on their own, but the simple rule between them found only 60% of hits. A shot whose hit isn't found never reaches the classifier. Measuring the whole chain, not just the parts, is what showed this.
+**The weakest link wasn't a model.** The first two trained models scored well on their own, but the simple rule between them found only 60% of hits. A shot whose hit isn't found never reaches the classifier. Measuring the whole chain, not just the parts, is what showed this.
 
-**An average hid the worst case.** Watching the example rallies, some smashes were clearly missing. Counted by shot type, the rule found only 26% of smashes. It looked for sharp turns, and a smash hardly turns the shuttle: it was already falling, and just falls much faster. Adding that jump in speed and tuning the rule on validation matches took smashes to 86% and all hits to 85% on the test matches. ([hits](results/hits.md))
+**An average hid the worst case.** Watching the example rallies, some smashes were clearly missing. Counted by shot type, the rule found only 26% of smashes. It looked for sharp turns, and a smash hardly turns the shuttle: it was already falling, and just falls much faster. Adding that jump in speed and tuning the rule on validation matches took smashes to 86% and all hits to 85% on the test matches. Replacing the rule with a small trained model took them to 99% and 97%. ([hits](results/hits.md))
+
+**A score that looked too good.** The first trial of that model scored so high that the next step was trying to break it. The clips turned out to be cut at a set time around the labelled hits, so part of the score came from reading the clip's edges. Training on randomly cut clips removed the shortcut, and the model held up.
 
 **A default setting hid the far player.** While choosing examples for the demo, one far player was in plain view but found in only 43% of frames. The player detector was shrinking every frame to 640 pixels. At full size, the share of labelled hits where the far player was found went from 83.4% to 99.1%, and the share of found hits credited to the right player went from 87% to 91%. I noticed the problem on a test clip and first tried larger sizes on a few test frames. The size itself was then chosen on 41 validation rallies, and the full test matches were measured again. ([positions](results/positions.md), [hits](results/hits.md))
 
@@ -45,6 +47,6 @@ Separately, hand labels from 44 professional matches were used to ask how points
 
 ## What's next
 
-1. **A learned hit detector** to replace the rule, which still misses about 1 in 7 hits and doesn't always notice that a rally is over.
+1. **Better shot names.** With nearly every hit found, naming the shot (right 79% of the time) is now the weakest step.
 2. **A better far-player position**, using the foot nearest the floor instead of the ankles' midpoint.
 3. **Finding the court corners automatically**, so nobody has to click them.

@@ -1,4 +1,4 @@
-"""Score the rule-based hit detector against ShuttleSet's labelled hit frames (and which side hit)."""
+"""Score hit detection against ShuttleSet's labelled hit frames (and which side hit)."""
 import math
 from pathlib import Path
 

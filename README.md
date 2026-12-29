@@ -17,7 +17,7 @@ Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-1
 
 ![Rally report for one 13-second rally](docs/results/rally_report_example.png)
 
-This one is from a test match the shuttle tracker never trained on. The report leads with movement because player positions are the more reliable part. It only ever counts shots as "found", since the pipeline misses about 1 in 7 (see hit detection below), and it warns when a player was missed so often that the distance is probably too low. Distances are estimates: there are no labels to check them against frame by frame.
+This one is from a test match the shuttle tracker never trained on. The report leads with movement because player positions are the more reliable part. It only ever counts shots as "found", since the pipeline can still miss one (see hit detection below), and it warns when a player was missed so often that the distance is probably too low. Distances are estimates: there are no labels to check them against frame by frame.
 
 Positions were checked against ShuttleSet's hand labels at 4,808 hits in 6 held-out matches:
 
@@ -64,27 +64,23 @@ Both models classify a hit into 8 shot types (serve, net shot, smash, lob, clear
 
 Macro-F1 counts all 8 shot types equally. Times are on an RTX 3050 laptop GPU. The pose model is fast because the pipeline has already found the keypoints, while the video model reads the clip again to crop the hitter, which is most of its time. The pipeline uses the video model, picked on the validation scores (0.762 against 0.674). It wins on every shot type except push/rush, where the two are level. The pose model separates serves and smashes, but it can't see the racket or the shuttle, so it mixes up shots whose body movement looks alike. Both models find push/rush (often taken for a lob) and drive the hardest: the label depends on where the shuttle goes, not on the swing.
 
-These scores use ShuttleSet's labelled hit times and hitters. In the full pipeline, hits come from the shuttle's path, which is the weak link (next section).
+These scores use ShuttleSet's labelled hit times and hitters. In the full pipeline, a second model finds the hits first (next section).
 
 Two training matches were left out because their YouTube video doesn't line up with the labels ([`configs/shuttleset_excluded.yaml`](configs/shuttleset_excluded.yaml)). Per-class scores, confusion matrices and notes: [`docs/results/shots.md`](docs/results/shots.md).
 
 ## Hit detection results
 
-The pipeline finds hits with a simple rule: the tracked shuttle turns sharply, or suddenly speeds up, next to a player. Scored against ShuttleSet's 4,956 labelled hits in the same 6 test matches (485 rallies), with a ±5 frame tolerance:
+A small model (0.6 MB, trained on 22,699 labelled hits from 28 matches) looks at the tracked shuttle's path and both players' boxes and arms, and says when each player hits. Scored against ShuttleSet's 4,956 labelled hits in the same 6 test matches (485 rallies), with a ±5 frame tolerance:
 
-| Precision | Recall | F1 | Hitter side right |
-| --- | --- | --- | --- |
-| 0.891 | 0.854 | 0.872 | 0.919 |
+| Version | Precision | Recall | F1 | Smashes found | Hitter side right |
+| --- | --- | --- | --- | --- | --- |
+| Rule: sharp turns of the shuttle | 0.915 | 0.597 | 0.722 | 26% | 0.912 |
+| Rule: turns and jumps in speed, tuned | 0.891 | 0.854 | 0.872 | 86% | 0.919 |
+| **Trained model** | **0.975** | **0.973** | **0.974** | **99%** | **0.996** |
 
-The first version only looked for sharp turns and found 60% of hits, but just 26% of smashes: a smash sends a falling shuttle further down, much faster but with hardly a turn. Adding the jump in speed, with settings tuned on 6 validation matches, took smashes to 86% and F1 from 0.722 to 0.872 on the same test rallies.
+The first rule missed most smashes: a smash sends a falling shuttle further down, much faster but with hardly a turn. The first shot of a rally is still the hardest (recall 0.90), because the shuttle often isn't tracked yet.
 
-It still misses about 1 in 7 hits. Most of those are:
-- **The far player's:** recall 0.83 against 0.92 for the near player. Far from the camera, the shuttle is small.
-- **The first shot of a rally:** recall 0.59. The shuttle often isn't tracked yet.
-
-About 1 in 9 reported hits isn't real, often just after the rally has ended.
-
-A shot the pipeline misses gets no label, and a hit given to the wrong player gets a label for that player's crop. Details: [`docs/results/hits.md`](docs/results/hits.md).
+The model was checked for a shortcut: ShuttleSet's clips start and end at a set time from the first and last labelled hit, so it is trained on randomly cut clips. All of this is broadcast footage of professionals; other videos will be harder. Details: [`docs/results/hits.md`](docs/results/hits.md).
 
 ## What the labels show: how professional singles is won
 
@@ -109,7 +105,7 @@ rally.mp4
   ├─ YOLOv8-pose ────────────► keypoints for the 2 on-court players (filtered by court area)
   ├─ court homography ───────► player feet + hit points in court coordinates (metres)
   │   (4 clicked corners)
-  ├─ hit detection ──────────► hit frames (the shuttle turns or speeds up next to a player)
+  ├─ hit detection ──────────► hit frames and who hit (trained on the shuttle's path and both players)
   ├─ shot classifier ────────► shot type per hit
   ├─ stats ──────────────────► rally summary (JSON) and report.png
   └─ renderer ───────────────► annotated.mp4
@@ -130,6 +126,8 @@ uv sync --extra dev --extra tracknetv3
 ```bash
 uv run hf download Alb138/badminton-rally-analyzer tracknet_best.pt shot_video_best.pt --local-dir models
 ```
+
+The hit model is small enough to come with the code.
 
 To train them yourself instead, see [`docs/training.md`](docs/training.md). To run without the shot model, set `shots: {kind: unknown}` in `configs/pipeline.yaml`, which labels every shot `unknown`.
 

@@ -5,17 +5,17 @@ import pytest
 
 from badminton_analyzer import pipeline
 from badminton_analyzer.court import calibrate, save_calibration
-from badminton_analyzer.pipeline import analyze_rally, load_pipeline_config, run_pipeline, write_outputs
+from badminton_analyzer.pipeline import analyze_rally, run_pipeline, write_outputs
 from badminton_analyzer.schema import validate_frames, validate_shots
 from badminton_analyzer.shots import UnknownShotClassifier
 from badminton_analyzer.video_io import read_video_meta
-from tests.helpers import CLICKS_160, CONFIG, FakePose, FakeTracker, make_video
+from tests.helpers import CLICKS_160, CONFIG, FakePose, FakeTracker, make_video, rule_config
 
 
 def run(tmp_path, tracker):
     video = make_video(tmp_path / "my clips" / "rally 1.mp4", n_frames=60)
     return run_pipeline(video, calibrate(CLICKS_160), tmp_path / "out dir", tracker, FakePose(),
-                        UnknownShotClassifier(), load_pipeline_config(CONFIG))
+                        UnknownShotClassifier(), rule_config())
 
 
 def test_pipeline_writes_all_outputs(tmp_path):
@@ -31,7 +31,7 @@ def test_pipeline_writes_all_outputs(tmp_path):
 def test_the_gpu_part_writes_nothing_and_the_rest_needs_no_models(tmp_path):
     # The hosted app pays for GPU time, so drawing must not need the models.
     whole = run(tmp_path, FakeTracker())
-    video, cfg = tmp_path / "my clips" / "rally 1.mp4", load_pipeline_config(CONFIG)
+    video, cfg = tmp_path / "my clips" / "rally 1.mp4", rule_config()
     before = sorted(tmp_path.rglob("*"))
     frames, shots = analyze_rally(video, calibrate(CLICKS_160), FakeTracker(), FakePose(), UnknownShotClassifier(), cfg)
     assert sorted(tmp_path.rglob("*")) == before
@@ -72,7 +72,7 @@ def test_tracker_failure_stops_before_pose(tmp_path):
     video = make_video(tmp_path / "v.mp4", n_frames=10)
     with pytest.raises(RuntimeError, match="rejected"):
         run_pipeline(video, calibrate(CLICKS_160), tmp_path / "o", FailingTracker(), CountingPose(),
-                     UnknownShotClassifier(), load_pipeline_config(CONFIG))
+                     UnknownShotClassifier(), rule_config())
     assert CountingPose.calls == 0
 
 
