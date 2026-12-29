@@ -71,18 +71,18 @@ def share_of_matches(manifest: pd.DataFrame, part: int, of: int) -> list[str]:
     return sorted(shares[part - 1])
 
 
-def _table(folder: Path, match_id: str, set_id: str, rally) -> Path:
+def table_path(folder: Path, match_id: str, set_id: str, rally) -> Path:
     return Path(folder) / match_id / f"{set_id}_{rally}.parquet"
 
 
 def redetect(rows: pd.DataFrame, tables: Path, params) -> pd.DataFrame:
     """The same rallies with hits found again from their saved tables, to try a rule without the videos or a GPU."""
-    from badminton_analyzer.hits import detect_hits
+    from badminton_analyzer.hits import find_hits
 
     out = rows.copy()
     for i, r in rows[rows["error"] == ""].iterrows():
-        t = pd.read_parquet(_table(tables, r["match_id"], r["set_id"], r["rally"]))
-        hits = detect_hits(t, float(t["fps"].iloc[0]), int(t["height"].iloc[0]), params)
+        t = pd.read_parquet(table_path(tables, r["match_id"], r["set_id"], r["rally"]))
+        hits = find_hits(t, float(t["fps"].iloc[0]), int(t["height"].iloc[0]), params)
         out.loc[i, ["pred_frames", "pred_hitters"]] = [" ".join(map(str, hits["hit_frame"])), " ".join(hits["hitter"])]
     return out
 
@@ -95,7 +95,7 @@ def evaluate_rallies(manifest: pd.DataFrame, clips_root: Path, strokes: pd.DataF
     as near / far / ? (unknown), space-separated, aligned with the frames. With ``tables``, each rally's frames
     table is saved there for ``redetect``.
     """
-    from badminton_analyzer.hits import detect_hits
+    from badminton_analyzer.hits import find_hits
     from badminton_analyzer.pipeline import build_frames_table
     from badminton_analyzer.strokes.table import annotation_fps
     from badminton_analyzer.video_io import read_video_meta
@@ -121,10 +121,10 @@ def evaluate_rallies(manifest: pd.DataFrame, clips_root: Path, strokes: pd.DataF
                                               meta.width, meta.height)
             frames = build_frames_table(clip, cal, tracker, pose, cfg)
             if tables:
-                path = _table(tables, r.match_id, r.set_id, r.rally)
+                path = table_path(tables, r.match_id, r.set_id, r.rally)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 frames.assign(fps=meta.fps, height=meta.height).to_parquet(path, index=False)
-            hits = detect_hits(frames, meta.fps, meta.height, cfg.hits)
+            hits = find_hits(frames, meta.fps, meta.height, cfg.hits)
             row.update(true_frames=" ".join(map(str, true)), true_sides=" ".join(s or "?" for s in sides),
                        pred_frames=" ".join(map(str, hits["hit_frame"])), pred_hitters=" ".join(hits["hitter"]))
         except Exception as exc:  # one bad clip shouldn't end a multi-hour run; it is reported
