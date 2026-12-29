@@ -22,7 +22,7 @@ def test_the_space_folder_has_everything_the_app_needs(tmp_path, examples):
     out = assemble(USER, tmp_path / "space", examples)
     for name in ("app.py", "shared_gpu.py", "README.md", "requirements.txt", "LICENSE", "configs/pipeline.yaml", "examples/examples.json",
                  "examples/one/annotated.mp4", "badminton_analyzer/app.py", "badminton_analyzer/pipeline.py",
-                 "badminton_analyzer/hitmodel/hit_model.pt"):  # small enough to travel with the code
+                 "badminton_analyzer/hitmodel/hit_model.pt", "badminton_analyzer/shotmodels/shot_model.pt"):  # small: they come with the code
         assert (out / name).is_file(), name
 
 
@@ -31,7 +31,7 @@ def test_the_space_folder_has_no_weights_caches_or_leftovers(tmp_path, examples)
     out = assemble(USER, tmp_path / "space", examples)
     names = [p.as_posix() for p in out.rglob("*")]
     assert not [n for n in names if n.endswith((".pyc", "__pycache__", "examples/old"))]
-    assert [n.rsplit("/", 1)[1] for n in names if n.endswith(".pt")] == ["hit_model.pt"]  # the big ones are downloaded
+    assert sorted(n.rsplit("/", 1)[1] for n in names if n.endswith(".pt")) == ["hit_model.pt", "shot_model.pt"]
 
 
 def test_only_a_folder_it_made_is_ever_replaced(tmp_path, examples):

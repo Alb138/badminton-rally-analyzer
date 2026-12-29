@@ -34,8 +34,8 @@ def model_card() -> str:
 
 
 def assemble(user: str, out: Path, examples: Path) -> Path:
-    """The page's folder: its own files, the package (with its small hit model), the configs and the examples. The two
-    big models are not in it: the page downloads them when it starts."""
+    """The page's folder: its own files, the package (with its two small models), the configs and the examples. The
+    shuttle tracker is not in it: the page downloads it when it starts."""
     out = Path(out)
     if out.exists():
         if any(out.iterdir()) and not (out / MADE_BY).exists():

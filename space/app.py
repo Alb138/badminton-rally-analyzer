@@ -28,9 +28,8 @@ NOTE = (f"One rally, up to {LIMITS.max_frames // 30} seconds ({LIMITS.max_frames
         f"{LIMITS.max_height}p, filmed from behind the court with all four corners in view. Uploads are deleted after about an hour. This page runs on a shared GPU with a daily "
         "limit per visitor; signing in to Hugging Face raises it.")
 
-for name in ("tracknet_best.pt", "shot_video_best.pt"):
-    if not Path("models", name).exists():
-        hf_hub_download(f"{os.environ['SPACE_AUTHOR_NAME']}/badminton-rally-analyzer", name, local_dir="models")
+if not Path("models", "tracknet_best.pt").exists():
+    hf_hub_download(f"{os.environ['SPACE_AUTHOR_NAME']}/badminton-rally-analyzer", "tracknet_best.pt", local_dir="models")
 
 # Loaded once, before any visitor: on the shared GPU, models are placed at startup and only used inside gpu_detect.
 _, pose, _ = app.get_components(CONFIG)
