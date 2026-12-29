@@ -99,10 +99,10 @@ def verdicts(gaps: pd.DataFrame, kind: str, names: tuple[str, str], n_matches: t
     return pd.DataFrame([row(g) for g in renamed.itertuples()])
 
 
-def legend(names: tuple[str, ...]) -> str:
+def legend(names: tuple[str, ...], colours: tuple[str, ...] = PLAYER_COLOURS) -> str:
     """Both players' colours as page text: inside a chart, long names don't fit on a phone."""
     entry = '<span style="margin-right:1.2em; white-space:nowrap"><span style="color:{}">&#9632;</span> {}</span>'
-    return f'<div style="font-size:0.9rem">{" ".join(entry.format(c, escape(n)) for c, n in zip(PLAYER_COLOURS, names))}</div>'
+    return f'<div style="font-size:0.9rem">{" ".join(entry.format(c, escape(n)) for c, n in zip(colours, names))}</div>'
 
 
 def landing_cells(points: pd.DataFrame) -> pd.DataFrame:
@@ -122,15 +122,17 @@ def _court_lines() -> pd.DataFrame:
     return pd.DataFrame(across + along + middle, columns=["x", "y", "x2", "y2"])
 
 
-def landing_map(points: pd.DataFrame, most: float | None = None) -> alt.LayerChart:
-    """The opponent's half: back line at the top, net at the bottom. ``most`` sets the darkest share, to compare maps."""
+def landing_map(points: pd.DataFrame, most: float | None = None, steps=DENSITY_STEPS, net_on_top: bool = False,
+                what: str = "landings") -> alt.LayerChart:
+    """Half a court: back line at the top, net at the bottom, or the other way round. ``most`` sets the darkest share, to
+    compare maps."""
     cells = landing_cells(points)
     top = most or max(float(cells.share.max()) if len(cells) else 0, 1e-9)
     x = alt.X("x:Q", scale=alt.Scale(domain=MAP_X, nice=False), axis=None)
-    y = alt.Y("y:Q", scale=alt.Scale(domain=MAP_Y, nice=False, reverse=True), axis=None)
+    y = alt.Y("y:Q", scale=alt.Scale(domain=MAP_Y, nice=False, reverse=not net_on_top), axis=None)
     heat = alt.Chart(cells).mark_rect(clip=True).encode(
-        x=x, x2="x2", y=y, y2="y2", tooltip=[alt.Tooltip("share:Q", title="Share of landings", format=".1%")],
-        color=alt.Color("share:Q", scale=alt.Scale(domain=[0, top], range=list(DENSITY_STEPS), interpolate="rgb"), legend=None))
+        x=x, x2="x2", y=y, y2="y2", tooltip=[alt.Tooltip("share:Q", title=f"Share of {what}", format=".1%")],
+        color=alt.Color("share:Q", scale=alt.Scale(domain=[0, top], range=list(steps), interpolate="rgb"), legend=None))
     lines = alt.Chart(_court_lines()).mark_rule(color=TEXT_2, strokeWidth=1).encode(x=x, y=y, x2="x2", y2="y2")
     net = alt.Chart(pd.DataFrame({"x": [-0.2], "x2": [COURT_WIDTH_M + 0.2], "y": [NET_Y_M]})).mark_rule(
         color=TEXT, strokeWidth=4).encode(x=x, x2="x2", y=y)
@@ -146,7 +148,8 @@ def share_bars(profile: pd.DataFrame, kind: str) -> alt.LayerChart:
     return _bars(df, "share", list(LABELS[kind].values()), [name(p) for p in who], ".0%", "Share")
 
 
-def _bars(df: pd.DataFrame, value: str, order: list[str], names: list[str], fmt: str, title: str) -> alt.LayerChart:
+def _bars(df: pd.DataFrame, value: str, order: list[str], names: list[str], fmt: str, title: str,
+          colours: tuple[str, ...] = PLAYER_COLOURS) -> alt.LayerChart:
     several = len(names) > 1
     y = alt.Y("what:N", sort=order, title=None, axis=alt.Axis(labelLimit=200, ticks=False, domain=False, labelPadding=8))
     offset = {"yOffset": alt.YOffset("who:N", sort=names)} if several else {}
@@ -155,7 +158,7 @@ def _bars(df: pd.DataFrame, value: str, order: list[str], names: list[str], fmt:
     tips = [alt.Tooltip("who:N", title="Player"), alt.Tooltip("what:N", title="What"), alt.Tooltip(f"{value}:Q", title=title, format=fmt)]
     base = alt.Chart(df).encode(y=y, x=x, tooltip=tips, **offset)
     bars = base.mark_bar(cornerRadiusEnd=4).encode(color=alt.Color(
-        "who:N", scale=alt.Scale(domain=names or [""], range=list(PLAYER_COLOURS[:max(len(names), 1)])), legend=None))
+        "who:N", scale=alt.Scale(domain=names or [""], range=list(colours[:max(len(names), 1)])), legend=None))
     text = base.mark_text(align="left", dx=4, color=TEXT).encode(text=alt.Text(f"{value}:Q", format=fmt))
     return alt.layer(bars, text).properties(height=max(len(order), 1) * (46 if several else 34))
 

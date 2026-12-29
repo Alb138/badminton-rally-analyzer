@@ -4,7 +4,7 @@
 
 **[Open the dashboard](https://alb138-badminton-rally-analyzer-dashboardapp-0jcbo0.streamlit.app/)** · [Read the short write-up](docs/writeup.md) · [Get the trained models](https://huggingface.co/Alb138/badminton-rally-analyzer)
 
-The dashboard plays three rallies with live statistics beside the video, and shows how 27 professional players play. It goes to sleep when nobody visits; if so, click the button to wake it and wait a moment.
+The dashboard plays three rallies with live statistics beside the video, replays twelve whole matches rally by rally on a drawn court, and shows how 27 professional players play. It goes to sleep when nobody visits; if so, click the button to wake it and wait a moment.
 
 Give the pipeline a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus a one-page report on how each player moved and which shots were found. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and three ways to recognize a shot: from the hitter's pose, from video of the hitter, or from how the shuttle and both players move.
 
@@ -98,7 +98,7 @@ ShuttleSet's hand labels of 44 professional matches (36,483 strokes in 3,683 ral
 
 Questions, charts, data checks and limits: [`docs/results/shuttleset_analysis.md`](docs/results/shuttleset_analysis.md).
 
-The [dashboard](https://alb138-badminton-rally-analyzer-dashboardapp-0jcbo0.streamlit.app/) opens on a rally video with its analysis beside it, and has these players and matches to explore on a second page. To run it yourself (no model weights or GPU needed):
+The [dashboard](https://alb138-badminton-rally-analyzer-dashboardapp-0jcbo0.streamlit.app/) opens on a rally video with its analysis beside it, replays twelve whole matches from the tracked data, and has these players and matches to explore on a third page. To run it yourself (no model weights or GPU needed):
 
 ```bash
 uv run streamlit run dashboard/app.py
@@ -190,6 +190,7 @@ To rebuild the example rallies and the GIF above, and to publish the online vers
 ```bash
 uv run python scripts/make_examples.py
 uv run python scripts/build_dashboard_rallies.py            # the same rallies for the dashboard
+uv run python scripts/build_dashboard_matches.py --tables RUN/val RUN/test   # the dashboard's full matches, from the saved tables of eval_hits.py
 uv run python scripts/publish.py weights --user YOUR_NAME   # after `uv run hf auth login`
 uv run python scripts/publish.py space --user YOUR_NAME     # downloads the weights when it starts, so publish them first
 ```

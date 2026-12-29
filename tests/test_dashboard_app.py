@@ -66,7 +66,7 @@ def test_every_match_of_a_player_opens(page):
 def test_the_site_opens_on_the_rally_video():
     at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60).run()
     assert not at.exception and at.title[0].value == "Badminton rally analyzer"
-    assert [link.proto.page for link in at.get("page_link")] == ["players"]  # phones hide the menu at the top
+    assert [link.proto.page for link in at.get("page_link")] == ["matches", "players"]  # phones hide the menu at the top
 
 
 def test_the_first_page_only_shows_results_and_asks_for_nothing():

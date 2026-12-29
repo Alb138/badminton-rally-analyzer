@@ -1,4 +1,4 @@
-"""The public page: a rally video with its analysis beside it, and how professional players play.
+"""The public page: a rally video with its analysis beside it, whole matches rally by rally, and how professional players play.
 
 Run it from the repo's root: uv run streamlit run dashboard/app.py
 """
@@ -15,5 +15,6 @@ st.html("""<style>
 .stMainBlockContainer h1 { padding: 0; }
 .stPageLink a { padding: 0; } .stPageLink a:hover { background: none; } .stPageLink p { font-weight: 600; text-decoration: underline; }
 </style>""")  # a laptop screen then shows the whole rally view
-st.navigation([st.Page("rally_page.py", title="Rally video", default=True), st.Page("players_page.py", title="Pro players", url_path="players")],
+st.navigation([st.Page("rally_page.py", title="Rally video", default=True), st.Page("matches_page.py", title="Full matches", url_path="matches"),
+               st.Page("players_page.py", title="Pro players", url_path="players")],
               position="top").run()
