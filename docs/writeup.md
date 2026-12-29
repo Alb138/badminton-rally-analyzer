@@ -4,7 +4,7 @@ This project takes a video of one singles rally and returns the shuttle's path, 
 
 ![A rally with the shuttle, both players and the shots marked](demo.gif)
 
-**Try it:** [live demo](https://huggingface.co/spaces/Alb138/badminton-rally-analyzer) · **Code:** [GitHub](https://github.com/Alb138/badminton-rally-analyzer)
+**See it:** [dashboard](https://alb138-badminton-rally-analyzer-dashboardapp-0jcbo0.streamlit.app/) · **Code:** [GitHub](https://github.com/Alb138/badminton-rally-analyzer)
 
 ## The problem
 
