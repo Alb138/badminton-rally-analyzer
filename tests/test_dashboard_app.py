@@ -1,5 +1,7 @@
 """The public page opened by Streamlit's own test runner, without a browser."""
 import json
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -8,6 +10,18 @@ from streamlit.testing.v1 import AppTest
 from badminton_analyzer.video_io import count_frames
 
 DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard"
+
+
+@pytest.fixture(autouse=True)
+def same_modules_afterwards():
+    """app.py forgets the project's modules when files change; other tests keep the ones they imported."""
+    def ours():
+        return {n: m for n, m in sys.modules.items() if n.split(".")[0] in ("badminton_analyzer", "views", "match_charts")}
+    before = ours()
+    yield
+    for n in ours():
+        del sys.modules[n]
+    sys.modules.update(before)
 
 
 @pytest.fixture
@@ -84,3 +98,16 @@ def test_every_example_rally_is_complete():
         for p in data["players"].values():
             assert {len(p[k]) for k in ("court", "joints", "head", "distance")} == {data["frames"]} == {len(data["shuttle"])}
         assert count_frames(folder / f"{r['id']}.mp4", 10**6) == data["frames"] and (folder / f"{r['id']}.jpg").is_file()
+
+
+def test_an_updated_page_does_not_run_with_old_code_still_in_memory():
+    # Streamlit's servers pull new files without restarting: a file imported before the update stays in memory.
+    at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60).run()
+    old = types.ModuleType("views")
+    old.__file__ = str(DASHBOARD / "views.py")
+    sys.modules["views"] = old  # without any of today's functions
+    at.switch_page("matches_page.py").run()
+    assert at.exception  # nothing says the files have changed, so it is used as it is
+    (DASHBOARD / "views.py").touch()  # what an update does
+    at.run()
+    assert not at.exception and at.title[0].value == "Full matches"

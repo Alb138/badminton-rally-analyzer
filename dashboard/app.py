@@ -7,7 +7,30 @@ from pathlib import Path
 
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # on Streamlit's servers the project itself isn't installed
+HERE = Path(__file__).resolve().parent
+SRC = HERE.parent / "src"
+sys.path.insert(0, str(SRC))  # on Streamlit's servers the project itself isn't installed
+
+
+@st.cache_resource(show_spinner=False)
+def files_in_use() -> dict[str, int]:
+    return {}
+
+
+def forget_old_files() -> None:
+    """Streamlit's servers pull an update without restarting: files imported or cached before it would stay in use."""
+    now = {str(f): f.stat().st_mtime_ns for folder in (HERE, SRC) for f in folder.rglob("*") if f.is_file() and "__pycache__" not in f.parts}
+    if files_in_use() == now:
+        return
+    ours = {"badminton_analyzer", *(f.stem for f in HERE.glob("*.py"))}
+    for name in [n for n in sys.modules if n.split(".")[0] in ours]:
+        del sys.modules[name]
+    st.cache_data.clear()
+    files_in_use().clear()
+    files_in_use().update(now)
+
+
+forget_old_files()
 
 st.set_page_config(page_title="Badminton rally analyzer", page_icon="🏸", layout="wide")
 st.html("""<style>
