@@ -123,3 +123,13 @@ def test_profile_gaps_are_first_player_minus_second():
     gaps = profile_gaps("shot", strokes_frame(MIX + y), ("X", "Y")).set_index("shot")
     assert gaps.loc["smash", "diff"] == pytest.approx(2 / 5 - 1 / 4)
     assert gaps.loc["smash", "low"] <= gaps.loc["smash", "diff"] <= gaps.loc["smash", "high"]
+
+
+def test_players_who_have_met_are_compared_match_by_match():
+    # X smashes 25 points more than Y in both of their meetings, so no resample of the matches says otherwise.
+    def shots(match, side, hitter, opponent, smashes):
+        return [(match, "MS", side, hitter, opponent, 2, "smash" if i < smashes else "net", False, np.nan, np.nan, np.nan)
+                for i in range(4)]
+    met = [*shots("M1", "A", "X", "Y", 3), *shots("M1", "B", "Y", "X", 2), *shots("M2", "A", "X", "Y", 1), *shots("M2", "B", "Y", "X", 0)]
+    smash = profile_gaps("shot", strokes_frame(met), ("X", "Y")).set_index("shot").loc["smash"]
+    assert [smash["diff"], smash["low"], smash["high"]] == pytest.approx([0.25, 0.25, 0.25])

@@ -27,7 +27,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "spaces==0.52.1"]  # spaces: the shared GPU's real error types, at the version Hugging Face installs
+dev = [
+    "pytest>=8",
+    "spaces==0.52.1",  # the shared GPU's real error types, at the version Hugging Face installs
+    "streamlit>=1.50",  # the match explorer (dashboard/)
+]
 tracknetv3 = [
     "parse>=1.22.4",
     "pycocotools>=2.0.11",

@@ -22,7 +22,7 @@ LOW_COVERAGE = 0.9  # seen in fewer frames than this: distance only counts movem
 BARELY_SEEN = 0.1  # below this a distance would mean nothing
 CELL_M = 0.5  # about the typical position error, so finer cells would show noise
 # Shares of labelled hits found on the ShuttleSet test matches: docs/results/hits.md.
-HITS_FOUND = {"all": 0.60, "near": 0.71, "far": 0.52}
+HITS_FOUND = {"all": 0.85, "near": 0.92, "far": 0.83}
 # Median distance between found and labelled positions on the same matches: docs/results/positions.md.
 POSITION_ERROR_M = {"near": 0.49, "far": 0.84}
 # Orange and blue, as in the annotated video, in the shades 4a's palette check passed on white.
@@ -145,7 +145,7 @@ def build_figure(frames: pd.DataFrame, shots: pd.DataFrame, stats: dict) -> Figu
     _draw_timeline(line, stats["shots"], duration or 1.0, 0.87 * 8)
     note = (f"Shots found: {shot_summary(stats['shot_counts'])}. On professional test matches the pipeline finds "
             f"{HITS_FOUND['all']:.0%} of shots ({HITS_FOUND['near']:.0%} of the near player's, "
-            f"{HITS_FOUND['far']:.0%} of the far player's), so this rally probably had more, and some "
+            f"{HITS_FOUND['far']:.0%} of the far player's), so this rally may have had more, and some "
             f"shot types and hitters may be wrong. On the same matches, positions are typically "
             f"{POSITION_ERROR_M['near']:.2f} m from hand labels for the near player and "
             f"{POSITION_ERROR_M['far']:.2f} m for the far one, who tends to be drawn too far back. "

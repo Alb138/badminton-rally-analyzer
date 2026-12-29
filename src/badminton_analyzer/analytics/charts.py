@@ -1,8 +1,6 @@
 """Charts for the ShuttleSet analysis: one PNG per question.
 
-Colours were checked for colour-blind separation with a palette validator. Each category keeps one colour
-in every chart: rally endings (winner, out, net, short), winners against errors, and the two players. The
-page's tables carry every plotted value, since some colours are light on white.
+The page's tables carry every plotted value, since some colours (`style.py`) are light on white.
 """
 from functools import wraps
 from pathlib import Path
@@ -17,23 +15,17 @@ from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.ticker import MultipleLocator, PercentFormatter  # noqa: E402
 
+from badminton_analyzer.analytics.style import (  # noqa: E402
+    DENSITY_STEPS, DOUBLES_LONG_SERVICE_M, ENDING_COLOURS, ENDING_NAMES, ERROR_COLOUR, EVENT_NAMES, GRID, NEUTRAL,
+    OTHER, PLAYER_COLOURS, SHOT_NAMES, SURFACE, TEXT, TEXT_2, WINNER_COLOUR,
+)
 from badminton_analyzer.analytics.tables import ENDINGS  # noqa: E402
 from badminton_analyzer.court import (  # noqa: E402
     COURT_LENGTH_M, COURT_WIDTH_M, NET_Y_M, SHORT_SERVICE_FROM_NET_M, SINGLES_WIDTH_M,
 )
 from badminton_analyzer.data.shuttleset import MERGED_CLASSES  # noqa: E402
 
-SURFACE, TEXT, TEXT_2, GRID, NEUTRAL, OTHER = "#ffffff", "#191919", "#666666", "#e6e6e6", "#404040", "#b3b3b3"
-ENDING_COLOURS = {"winner": "#257de0", "out": "#f47230", "net": "#00b894", "short": "#f2a600", "other": OTHER}
-WINNER_COLOUR, ERROR_COLOUR = ENDING_COLOURS["winner"], ENDING_COLOURS["out"]
-PLAYER_COLOURS = ("#6a4ce2", "#008a17")
-DENSITY = LinearSegmentedColormap.from_list(
-    "landing", [SURFACE, "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"])
-EVENT_NAMES = {"MS": "Men's singles", "WS": "Women's singles"}
-ENDING_NAMES = {"winner": "winner", "out": "out", "net": "into the net", "short": "short of the net",
-                "other": "other"}
-SHOT_NAMES = {s: s.replace("push_rush", "push/rush") for s in MERGED_CLASSES}
-DOUBLES_LONG_SERVICE_M = 0.76  # doubles long service line, from the back boundary line
+DENSITY = LinearSegmentedColormap.from_list("landing", DENSITY_STEPS)
 LANDING_BIN_M = 0.25
 # Label positions tried in turn (offset in points, alignment) until a label overlaps no earlier one.
 LABEL_OFFSETS = ((5, 3, "left"), (5, -10, "left"), (-5, 3, "right"), (-5, -10, "right"),

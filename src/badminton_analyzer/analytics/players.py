@@ -131,10 +131,14 @@ _PROFILES: dict[str, tuple[Rows, Sequence[str], str]] = {
 }
 
 
+def _totals(match: pd.Series, category: pd.Series, value: str, ids: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
+    """Per match: rows in the category, and all rows."""
+    return by_match((category == value).astype(float), match, ids), by_match(pd.Series(1.0, index=match.index), match, ids)
+
+
 def _category_share(match: pd.Series, category: pd.Series, value: str) -> tuple[Stat, int]:
     ids = sorted(match.unique())
-    hits = by_match((category == value).astype(float), match, ids)
-    return ratio(hits, by_match(pd.Series(1.0, index=match.index), match, ids)), len(ids)
+    return ratio(*_totals(match, category, value, ids)), len(ids)
 
 
 def _profile(kind: str, data: pd.DataFrame, players: Sequence[str], opponents: Sequence[str] | None) -> pd.DataFrame:
@@ -170,13 +174,18 @@ def profile_gaps(kind: str, data: pd.DataFrame, players: tuple[str, str], oppone
                  ) -> pd.DataFrame:
     """First player minus second, per category of a profile ("shot", "source" or "zone").
 
-    The two players' matches are resampled separately, so they must not have played each other.
+    The two players' matches are resampled separately, or all together when they share some by having met.
     """
     read, order, _ = _PROFILES[kind]
     first, second = (read(data, p, opponents) for p in players)
+    met = set(first[0]) & set(second[0])
+    every = sorted(set(first[0]) | set(second[0]))
     rows = []
     for value in order:
-        e = estimate_gap(*_category_share(*first, value), *_category_share(*second, value))
+        if met:
+            e = estimate(ratio_diff(*_totals(*first, value, every), *_totals(*second, value, every)), len(every))
+        else:
+            e = estimate_gap(*_category_share(*first, value), *_category_share(*second, value))
         rows.append({kind: value, "diff": e.value, "low": e.low, "high": e.high})
     return pd.DataFrame(rows, columns=[kind, "diff", "low", "high"])
 

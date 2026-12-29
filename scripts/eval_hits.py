@@ -3,6 +3,8 @@
   run    (Kaggle GPU, see kaggle/hits/): tracker + pose + hit detection on every test-match rally clip
          python scripts/eval_hits.py run --clips-manifest DIR/rally_manifest.csv --annotations data/raw/shuttleset/set \
              --tracker-weights models/tracknet_best.pt --out hits_eval.csv
+  redetect (locally): try the rule in --config on a run's saved tables (run --tables), without videos or a GPU
+         python scripts/eval_hits.py redetect --input RUN/hits_eval.csv --tables RUN/tables --out NEW/hits_eval.csv
   score  (locally): python scripts/eval_hits.py score --input hits_eval.csv --out docs/results/hits.md
 """
 import argparse
@@ -35,6 +37,10 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def current_commit() -> str:
+    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+
 def run(args) -> int:
     from badminton_analyzer.data.shuttleset import load_shuttleset_strokes
     from badminton_analyzer.data.splits import load_splits
@@ -44,7 +50,7 @@ def run(args) -> int:
     from badminton_analyzer.tracking.factory import make_tracker
 
     # Read before the run: a commit made while it runs isn't the code that ran.
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    commit = current_commit()
     cfg = load_pipeline_config(args.config)
     tracker_cfg = dict(cfg.tracker)
     if args.tracker_weights:
@@ -74,8 +80,23 @@ def run(args) -> int:
     tracker = make_tracker(tracker_cfg)
     pose = YoloPoseEstimator.from_config(cfg.pose)
     rows = evaluate_rallies(manifest, args.clips_manifest.parent, strokes, homography, tracker, pose, cfg, args.out,
-                            progress=lambda s: print(s, flush=True))
+                            progress=lambda s: print(s, flush=True), tables=args.tables)
     print(f"rallies: {len(rows)}, with errors: {(rows['error'] != '').sum()}")
+    return 0
+
+
+def redetect(args) -> int:
+    from badminton_analyzer.hit_eval import redetect as find_again
+    from badminton_analyzer.pipeline import load_pipeline_config
+
+    hits = load_pipeline_config(args.config).hits
+    rows = find_again(pd.read_csv(args.input, dtype=str, keep_default_na=False), args.tables, hits)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    rows.to_csv(args.out, index=False)
+    info = json.loads(args.input.with_name("hits_run.json").read_text(encoding="utf-8"))
+    info.update(hits=dataclasses.asdict(hits), hits_commit=current_commit(), hits_date=date.today().isoformat())
+    args.out.with_name("hits_run.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+    print(f"{args.out}: {len(rows)} rallies")
     return 0
 
 
@@ -111,7 +132,9 @@ def score(args) -> int:
         lines += ["", "### Where these scores came from", "",
                   f"- tracker {info['tracker'].get('kind')} (weights sha256 {sha}), pose {info['pose_weights']} "
                   f"at {info.get('pose_imgsz', 640)} px, "
-                  f"run {info['date']} at commit {at}; scored {date.today().isoformat()}"]
+                  f"run {info['date']} at commit {at}; "
+                  + (f"hits found from its saved tables with the rule at commit {info['hits_commit']}; "
+                     if info.get("hits_commit") else "") + f"scored {date.today().isoformat()}"]
     block = "\n".join(lines)
     write_results(args.out, block, TEMPLATE)
     print(block)
@@ -130,14 +153,20 @@ def main() -> int:
     r.add_argument("--tracker-weights", type=Path, help="override the tracker weights in --config")
     r.add_argument("--pose-weights", help="override the pose weights in --config")
     r.add_argument("--out", type=Path, default=Path("outputs/hits/hits_eval.csv"))
+    r.add_argument("--tables", type=Path, help="also save each rally's frames table in this folder")
     r.add_argument("--matches", nargs="*")
     r.add_argument("--limit-rallies", type=int, default=None, help="first N rallies per match (checks)")
+    d = sub.add_parser("redetect")
+    d.add_argument("--input", type=Path, required=True)
+    d.add_argument("--tables", type=Path, required=True)
+    d.add_argument("--config", type=Path, default=Path("configs/pipeline.yaml"))
+    d.add_argument("--out", type=Path, required=True)
     s = sub.add_parser("score")
     s.add_argument("--input", type=Path, required=True)
     s.add_argument("--out", type=Path, default=Path("docs/results/hits.md"))
     s.add_argument("--tolerance", type=int, default=5, help="frames")
     args = parser.parse_args()
-    return run(args) if args.command == "run" else score(args)
+    return {"run": run, "redetect": redetect, "score": score}[args.command](args)
 
 
 if __name__ == "__main__":
