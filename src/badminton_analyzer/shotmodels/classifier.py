@@ -14,6 +14,8 @@ from torch import nn
 
 from badminton_analyzer.data.shuttleset import MERGED_CLASSES
 from badminton_analyzer.schema import KPT_LEN
+from badminton_analyzer.hitmodel.features import track_from_frames
+from badminton_analyzer.shotmodels import path_model
 from badminton_analyzer.shotmodels.data import clip_input
 from badminton_analyzer.shotmodels.pose_model import PoseTransformer
 from badminton_analyzer.shotmodels.video_model import build_video_model
@@ -130,13 +132,29 @@ def _stored_crop(frame: np.ndarray, box: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(cv2.imdecode(buf, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
 
 
+class PathShotClassifier:
+    """Shot type from how the shuttle and both players move around the hit (PathNet). Doesn't read the video again."""
+
+    def __init__(self, weights: Path | str = ""):
+        self.model = path_model.load_model(str(weights or path_model.WEIGHTS))
+
+    def classify(self, video_path: Path, frames: pd.DataFrame, hits: pd.DataFrame) -> list[str]:
+        if hits.empty:
+            return []
+        meta = read_video_meta(Path(video_path))
+        track = track_from_frames(frames, meta.fps or 30.0, meta.height)
+        return path_model.name_shots(self.model, track, [(int(f) // track.step, h) for f, h in zip(hits["hit_frame"], hits["hitter"])])
+
+
 def make_shot_classifier(cfg: dict) -> ShotClassifier:
-    """From the pipeline config's shots section: kind unknown | pose | video, weights, optional device."""
+    """From the pipeline config's shots section: kind unknown | paths | pose | video, weights, optional device."""
     kind = cfg.get("kind", "unknown")
     if kind == "unknown":
         return UnknownShotClassifier()
+    if kind == "paths":
+        return PathShotClassifier(cfg.get("weights", ""))
     if kind == "pose":
         return PoseShotClassifier(cfg["weights"], device=cfg.get("device"))
     if kind == "video":
         return VideoShotClassifier(cfg["weights"], device=cfg.get("device"))
-    raise ValueError(f"unknown shots.kind {kind!r} (unknown, pose or video)")
+    raise ValueError(f"unknown shots.kind {kind!r} (unknown, paths, pose or video)")

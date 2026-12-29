@@ -56,6 +56,7 @@ class HitModelParams:
     weights: str = ""  # "": the ones that come with the package
     threshold: float = 0.35  # how sure to be; chosen on validation matches (docs/results/hits.md)
     min_gap_s: float = 0.33  # of hits closer together than this, only the surest is kept
+    same_player_s: float = 0.5  # the same for two hits in a row by one player, who can't hit again before a return
 
 
 @torch.no_grad()
@@ -63,8 +64,9 @@ def likelihoods(net: HitNet, x: np.ndarray, device: str = "cpu") -> np.ndarray:
     return torch.sigmoid(net(torch.from_numpy(x)[None].to(device)))[0].cpu().numpy()
 
 
-def peaks(p: np.ndarray, threshold: float, min_gap: int) -> list[tuple[int, str]]:
-    """(row, hitter) of each hit, surest first when two are closer than ``min_gap`` rows; in order of time."""
+def peaks(p: np.ndarray, threshold: float, min_gap: int, same_player: int = 0) -> list[tuple[int, str]]:
+    """(row, hitter) of each hit in order of time. Of hits closer than ``min_gap`` rows, and of two in a row by one
+    player within ``same_player`` rows, only the surest is kept."""
     best = p.max(axis=0)
     kept: list[int] = []
     for i in np.argsort(-best, kind="stable"):
@@ -72,13 +74,20 @@ def peaks(p: np.ndarray, threshold: float, min_gap: int) -> list[tuple[int, str]
             break
         if all(abs(i - j) >= min_gap for j in kept):
             kept.append(int(i))
-    return [(i, PLAYER_IDS[int(p[:, i].argmax())]) for i in sorted(kept)]
+    hits: list[tuple[int, str]] = []
+    for hit in ((i, PLAYER_IDS[int(p[:, i].argmax())]) for i in sorted(kept)):
+        if hits and hits[-1][1] == hit[1] and hit[0] - hits[-1][0] <= same_player:
+            if best[hit[0]] > best[hits[-1][0]]:
+                hits[-1] = hit
+        else:
+            hits.append(hit)
+    return hits
 
 
 def find_hits_with_model(frames: pd.DataFrame, fps: float, frame_height: int, params: HitModelParams) -> pd.DataFrame:
     # On the CPU: the model is small enough to need about a hundredth of a second for a rally.
     track = track_from_frames(frames, fps, frame_height)
     p = likelihoods(load_model(str(params.weights or WEIGHTS)), features(track))
-    hits = peaks(p, params.threshold, max(1, round(params.min_gap_s * track.fps)))
+    hits = peaks(p, params.threshold, max(1, round(params.min_gap_s * track.fps)), round(params.same_player_s * track.fps))
     return pd.DataFrame({"hit_frame": np.array([frames["frame"].iloc[i * track.step] for i, _ in hits], dtype=np.int64),
                          "hitter": pd.Series([h for _, h in hits], dtype="object")})

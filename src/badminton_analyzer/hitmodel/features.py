@@ -25,6 +25,7 @@ class Track:
     boxes: np.ndarray  # (n, 2 players, 4)
     found: np.ndarray  # (n, 2) bool
     arms: np.ndarray  # (n, 2, 6 joints, 2)
+    court: np.ndarray  # (n, 2 players, 2) metres on the court; not used to find hits, only to name shots
     fps: float
     step: int = 1  # one row here is this many frames of the clip
 
@@ -43,7 +44,9 @@ def track_from_frames(frames: pd.DataFrame, fps: float, frame_height: int) -> Tr
                  shuttle=(t[["shuttle_x", "shuttle_y"]].to_numpy(float) / frame_height).astype(np.float32),
                  boxes=(boxes / frame_height).astype(np.float32),
                  found=np.stack([t[f"{p}_detected"].to_numpy(bool) for p in PLAYER_IDS], axis=1),
-                 arms=(arms / frame_height).astype(np.float32), fps=fps / step, step=step)
+                 arms=(arms / frame_height).astype(np.float32),
+                 court=np.stack([t[[f"{p}_court_x", f"{p}_court_y"]].to_numpy(np.float32) for p in PLAYER_IDS], axis=1),
+                 fps=fps / step, step=step)
 
 
 def _bridged(xy: np.ndarray, visible: np.ndarray, max_gap: int) -> np.ndarray:

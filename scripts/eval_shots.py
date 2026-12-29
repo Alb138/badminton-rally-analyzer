@@ -50,12 +50,15 @@ def fmt(x: float) -> str:
 
 def render(runs: dict[str, Path]) -> str:
     preds = {name: pd.read_csv(run / "predictions_test.csv") for name, run in runs.items()}
+    shared = set.intersection(*(set(p["stroke_id"]) for p in preds.values()))
+    left_out = len(set.union(*(set(p["stroke_id"]) for p in preds.values()))) - len(shared)
+    preds = {name: p[p["stroke_id"].isin(shared)].sort_values("stroke_id").reset_index(drop=True) for name, p in preds.items()}
     first = next(iter(preds.values()))
     y = first["label"].to_numpy()
     lines = [f"Test split: {len(first)} strokes from {first['match_id'].nunique()} held-out match(es). "
              "Macro-F1 weighs all 8 shot types equally.", ""]
-    if any(set(p["stroke_id"]) != set(first["stroke_id"]) for p in preds.values()):
-        lines += ["**Warning:** the runs were scored on different strokes, so their numbers aren't comparable.", ""]
+    if left_out:
+        lines += [f"All models are scored on the same strokes; {left_out} more that not every model could be scored on are left out.", ""]
 
     lines += ["| Model | Test macro-F1 | Test accuracy | Val macro-F1 (best epoch) | Best epoch | Epochs run |",
               "| --- | --- | --- | --- | --- | --- |"]

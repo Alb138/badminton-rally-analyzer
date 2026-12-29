@@ -51,6 +51,14 @@ def test_peaks_keeps_the_surest_of_hits_too_close_together():
     assert peaks(p, threshold=0.35, min_gap=8) == [(10, "near"), (40, "far")]
 
 
+def test_a_player_cannot_hit_twice_in_one_swing():
+    p = np.zeros((2, 60))
+    p[1, 10], p[1, 22], p[0, 34], p[1, 46] = 0.6, 0.9, 0.7, 0.8
+    assert peaks(p, threshold=0.35, min_gap=8) == [(10, "far"), (22, "far"), (34, "near"), (46, "far")]
+    assert peaks(p, threshold=0.35, min_gap=8, same_player=15) == [(22, "far"), (34, "near"), (46, "far")]
+    assert len(peaks(p, threshold=0.35, min_gap=8, same_player=11)) == 4
+
+
 def test_find_hits_uses_the_rule_or_the_model_named_in_the_config():
     frames = build_frames(61, PATH, NEAR, FAR)
     pd.testing.assert_frame_equal(find_hits(frames, 30.0, 720, HitParams()), detect_hits(frames, 30.0, 720, HitParams()))

@@ -1,0 +1,8 @@
+{
+  "labelled_strokes": 4796,
+  "found": 4728,
+  "named_right": 4125,
+  "accuracy_of_found": 0.8725,
+  "macro_f1_of_found": 0.8523,
+  "found_and_named_right": 0.8601
+}

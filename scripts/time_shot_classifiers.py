@@ -1,9 +1,9 @@
-"""Time the pose and video shot classifiers per hit on one analysed rally (the inference-speed comparison).
+"""Time the shot classifiers (paths, pose and video) per hit on one analysed rally (the inference-speed comparison).
 
 Usage:
   uv run python scripts/time_shot_classifiers.py VIDEO --run outputs/rally
 VIDEO is the rally clip; --run is the pipeline's output folder for it (frames.parquet and shots.parquet give
-the hit frames and hitters). Both models classify the same hits; the time covers everything classify() does
+the hit frames and hitters). All models classify the same hits; the time covers everything classify() does
 (reading the video for the video model), not pose estimation, which the pipeline has already done.
 """
 import argparse
@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 import torch
 
-from badminton_analyzer.shotmodels.classifier import PoseShotClassifier, VideoShotClassifier
+from badminton_analyzer.shotmodels.classifier import PathShotClassifier, PoseShotClassifier, VideoShotClassifier
 
 
 def time_classifier(clf, video: Path, frames: pd.DataFrame, hits: pd.DataFrame, repeats: int):
@@ -25,7 +25,7 @@ def time_classifier(clf, video: Path, frames: pd.DataFrame, hits: pd.DataFrame, 
     for _ in range(repeats):
         began = time.perf_counter()
         clf.classify(video, frames, hits)
-        if clf.device.type == "cuda":
+        if getattr(clf, "device", None) is not None and clf.device.type == "cuda":
             torch.cuda.synchronize()
         times.append(time.perf_counter() - began)
     return labels, statistics.median(times)
@@ -49,9 +49,10 @@ def main() -> int:
     name = torch.cuda.get_device_name(device) if device.type == "cuda" else "CPU"
     print(f"{len(hits)} hits in {a.video.name}; {name}; median of {a.repeats} runs after a warm-up\n")
     print("| Model | ms per hit | Labels |\n| --- | --- | --- |")
-    for kind, cls, weights in (("pose", PoseShotClassifier, a.pose_weights),
-                               ("video", VideoShotClassifier, a.video_weights)):
-        labels, seconds = time_classifier(cls(weights, device=str(device)), a.video, frames, hits, a.repeats)
+    for kind, make in (("paths (on the CPU)", PathShotClassifier),
+                       ("pose", lambda: PoseShotClassifier(a.pose_weights, device=str(device))),
+                       ("video", lambda: VideoShotClassifier(a.video_weights, device=str(device)))):
+        labels, seconds = time_classifier(make(), a.video, frames, hits, a.repeats)
         print(f"| {kind} | {1000 * seconds / len(hits):.1f} | {' '.join(labels)} |", flush=True)
     return 0
 
