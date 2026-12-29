@@ -59,6 +59,18 @@ def _words(s) -> list[str]:
 EVAL_COLUMNS = ["match_id", "set_id", "rally", "true_frames", "true_sides", "pred_frames", "pred_hitters", "error"]
 
 
+def share_of_matches(manifest: pd.DataFrame, part: int, of: int) -> list[str]:
+    """The matches for one of ``of`` computers (``part`` counts from 1): whole matches, about the same number of frames each."""
+    shares: list[list[str]] = [[] for _ in range(of)]
+    work = [0] * of
+    frames = manifest.groupby("match_id")["clip_frames"].sum()
+    for match in sorted(frames.index, key=lambda m: (-frames[m], m)):
+        i = work.index(min(work))
+        shares[i].append(match)
+        work[i] += frames[match]
+    return sorted(shares[part - 1])
+
+
 def _table(folder: Path, match_id: str, set_id: str, rally) -> Path:
     return Path(folder) / match_id / f"{set_id}_{rally}.parquet"
 

@@ -43,8 +43,8 @@ def current_commit() -> str:
 
 def run(args) -> int:
     from badminton_analyzer.data.shuttleset import load_shuttleset_strokes
-    from badminton_analyzer.data.splits import load_splits
-    from badminton_analyzer.hit_eval import evaluate_rallies
+    from badminton_analyzer.data.splits import load_excluded, load_splits
+    from badminton_analyzer.hit_eval import evaluate_rallies, share_of_matches
     from badminton_analyzer.pipeline import load_pipeline_config
     from badminton_analyzer.pose import YoloPoseEstimator
     from badminton_analyzer.tracking.factory import make_tracker
@@ -62,7 +62,12 @@ def run(args) -> int:
     wanted = set(load_splits(args.splits)[args.split])
     if args.matches:
         wanted &= set(args.matches)
+    if args.exclude:
+        wanted -= set(load_excluded(args.exclude))
     manifest = manifest[manifest["match_id"].isin(wanted)]
+    if args.share:
+        wanted = set(share_of_matches(manifest, *map(int, args.share.split("/"))))
+        manifest = manifest[manifest["match_id"].isin(wanted)]
     if args.limit_rallies:
         manifest = manifest.groupby("match_id").head(args.limit_rallies)
     strokes = load_shuttleset_strokes(args.annotations)
@@ -155,6 +160,8 @@ def main() -> int:
     r.add_argument("--out", type=Path, default=Path("outputs/hits/hits_eval.csv"))
     r.add_argument("--tables", type=Path, help="also save each rally's frames table in this folder")
     r.add_argument("--matches", nargs="*")
+    r.add_argument("--exclude", type=Path, help="YAML 'match_id: reason' of matches to leave out")
+    r.add_argument("--share", help="PART/OF, such as 1/2: only this part of the matches, to split the work over GPUs")
     r.add_argument("--limit-rallies", type=int, default=None, help="first N rallies per match (checks)")
     d = sub.add_parser("redetect")
     d.add_argument("--input", type=Path, required=True)

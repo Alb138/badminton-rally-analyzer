@@ -107,3 +107,13 @@ def test_hits_kernel_reads_rallies_and_the_trained_tracknet_even_in_smoke(tmp_pa
         assert meta["kernel_sources"] == ["someone/badminton-tracknet-train"]
     code = (tmp_path / "badminton-hit-eval" / "hits" / "hits_kernel.py").read_text(encoding="utf-8")
     assert "fe5de428c59a2394" in code and "eval_hits.py" in code and "source_commit.txt" in code
+
+
+def test_training_matches_run_is_its_own_kernel_from_the_same_script(tmp_path):
+    prepare(tmp_path)
+    meta = json.loads((tmp_path / "hits_train" / "kernel-metadata.json").read_text(encoding="utf-8"))
+    assert meta["id"] == "someone/badminton-hit-train-tables" and meta["is_private"] is True
+    code, usual = ((tmp_path / d / "hits_kernel.py").read_text(encoding="utf-8") for d in ("hits_train", "hits"))
+    assert "\nTRAIN = True" in code and "\nTRAIN = False" in usual
+    # Matches whose labels don't line up with their video would teach the wrong moments.
+    assert "--share 1/2" in code and "--share 2/2" in code and "--exclude configs/shuttleset_excluded.yaml" in code

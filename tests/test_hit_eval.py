@@ -153,3 +153,13 @@ def test_eval_hits_redetect_scores_a_new_rule_from_saved_tables(tmp_path):
     assert info["hits"] == dataclasses.asdict(load_pipeline_config(CONFIG).hits) and info["commit"] == "abc1234" and info["hits_commit"]
     run("score", "--input", out, "--out", tmp_path / "hits.md")
     assert f"hits found from its saved tables with the rule at commit {info['hits_commit']}" in (tmp_path / "hits.md").read_text(encoding="utf-8")
+
+
+def test_shares_cover_every_match_once_with_about_the_same_work():
+    from badminton_analyzer.hit_eval import share_of_matches
+    manifest = pd.DataFrame({"match_id": ["A"] * 3 + ["B"] * 2 + ["C", "D"], "clip_frames": [300, 300, 300, 400, 300, 500, 200]})
+    parts = [share_of_matches(manifest, i, 2) for i in (1, 2)]
+    assert sorted(parts[0] + parts[1]) == ["A", "B", "C", "D"]
+    frames = manifest.groupby("match_id")["clip_frames"].sum()
+    assert abs(frames[parts[0]].sum() - frames[parts[1]].sum()) <= 200
+    assert share_of_matches(manifest, 1, 1) == ["A", "B", "C", "D"]
