@@ -69,11 +69,10 @@ def test_the_site_opens_on_the_rally_video():
     assert [link.proto.page for link in at.get("page_link")] == ["players"]  # phones hide the menu at the top
 
 
-def test_the_upload_page_loads_only_when_asked_for():
+def test_the_first_page_only_shows_results_and_asks_for_nothing():
     at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=60).run()
-    assert not at.exception and not at.get("iframe")
-    at.button[0].click().run()
-    assert [f.proto.src for f in at.get("iframe")] == ["https://alb138-badminton-rally-analyzer.hf.space"]
+    assert not at.exception and not at.button and not at.get("iframe") and not at.get("file_uploader")
+    assert "upload" not in text(at).lower()
 
 
 def test_every_example_rally_is_complete():

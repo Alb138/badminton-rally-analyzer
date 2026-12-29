@@ -7,8 +7,6 @@ import streamlit as st
 HERE = Path(__file__).parent
 REPO = "https://github.com/Alb138/badminton-rally-analyzer"
 FOOTAGE = "https://hackmd.io/@TUIK/rJkRW54cU"
-UPLOAD_PAGE = "https://huggingface.co/spaces/Alb138/badminton-rally-analyzer"
-UPLOAD_FRAME = "https://alb138-badminton-rally-analyzer.hf.space"  # the same page without Hugging Face's header
 
 rally_view = st.components.v2.component("rally_view", **{
     kind: (HERE / "rally_view" / f"view.{kind}").read_text(encoding="utf-8") for kind in ("html", "css", "js")})
@@ -19,17 +17,6 @@ rally_view(data={"rallies": json.loads((HERE / "static" / "rallies" / "rallies.j
 st.caption(f"On professional matches it finds about 97% of shots and names 87% of them right, so expect a wrong name here and there. "
            f"Distances are estimates. None of the models trained on these matches. [How well it works]({REPO}#readme). "
            f"Footage: [NYCU Shuttlecock Trajectory Dataset]({FOOTAGE}).")
-
-st.header("Analyze your own rally")
-st.markdown("Upload a clip of up to 20 seconds, filmed from behind the court, and click the four corners of the court. You get the marked "
-            "video with a report beside it, usually within half a minute.")
-if st.button("Upload a clip", type="primary"):
-    st.session_state["upload"] = True
-if st.session_state.get("upload"):  # it loads another site, so only when asked for
-    st.markdown("Open the tab **Analyze your own clip** below to choose your video.")
-    st.caption(f"This part runs on Hugging Face's shared graphics cards, which give each visitor a few free runs a day. If yours are used "
-               f"up, log in on the [full page]({UPLOAD_PAGE}).")
-    st.iframe(UPLOAD_FRAME, height=1100)
 
 st.header("How the pros play")
 st.markdown("Pick a professional player to see where their shots land, or compare two of them, from 44 matches labelled by hand.")
