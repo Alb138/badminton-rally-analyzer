@@ -4,12 +4,12 @@
 
 **[Try it in your browser](https://huggingface.co/spaces/Alb138/badminton-rally-analyzer)** · [Read the short write-up](docs/writeup.md) · [Get the trained models](https://huggingface.co/Alb138/badminton-rally-analyzer)
 
-Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus a one-page report on how each player moved and which shots were found. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and a pose-based model against a video-based model for recognizing shots.
+Upload a singles rally clip and get back an annotated video showing the shuttle's path, the players' skeletons, a label on each shot and a top-down court view, plus a one-page report on how each player moved and which shots were found. Behind the demo are two model comparisons: a single-frame detector against a multi-frame tracker for the shuttle, and three ways to recognize a shot: from the hitter's pose, from video of the hitter, or from how the shuttle and both players move.
 
 How it works:
 - The pipeline tracks the shuttle with this project's own TrackNet-style model, which won the tracking comparison below.
 - Players come from YOLOv8-pose, run on frames 1280 pixels wide.
-- Each hit gets one of 8 shot types from a video model, which won the shot recognition comparison below.
+- Each hit gets one of 8 shot types from a small model that reads the tracked movement, which won the shot recognition comparison below.
 
 Design: [`docs/specs/2026-11-15-badminton-analyzer-design.md`](docs/specs/2026-11-15-badminton-analyzer-design.md).
 
@@ -54,17 +54,22 @@ Full tables, per-match scores, error breakdown and caveats: [`docs/results/track
 
 ## Shot recognition results
 
-Both models classify a hit into 8 shot types (serve, net shot, smash, lob, clear, drive, drop, push/rush), using about 1.3 s of video around the hit. They use ShuttleSet's labelled strokes, cut from the YouTube broadcasts of 40 professional matches (about 30,000 strokes): 28 matches for training, 6 for picking the models and 6 held-out test matches for the final score (4,452 strokes).
+Three models classify a hit into 8 shot types (serve, net shot, smash, lob, clear, drive, drop, push/rush). They use ShuttleSet's labelled strokes, cut from the YouTube broadcasts of 40 professional matches (about 30,000 strokes): 28 matches for training, 6 for picking the models and 6 held-out test matches for the final score (4,448 strokes).
 
 | Model | Test macro-F1 | Test accuracy | Time per hit |
 | --- | --- | --- | --- |
-| **Video: R(2+1)D-18 on crops of the hitter (Kinetics pre-trained)** | **0.746** | **0.787** | 160-370 ms |
+| **Paths: small network on the shuttle's and both players' movement** | **0.850** | **0.872** | about 2 ms |
+| Video: R(2+1)D-18 on crops of the hitter (Kinetics pre-trained) | 0.746 | 0.788 | 160-370 ms |
 | Pose: transformer on the hitter's 17 keypoints | 0.669 | 0.685 | 3-6 ms |
 | Always the most common shot (net shot) | 0.062 | 0.332 | – |
 
-Macro-F1 counts all 8 shot types equally. Times are on an RTX 3050 laptop GPU. The pose model is fast because the pipeline has already found the keypoints, while the video model reads the clip again to crop the hitter, which is most of its time. The pipeline uses the video model, picked on the validation scores (0.762 against 0.674). It wins on every shot type except push/rush, where the two are level. The pose model separates serves and smashes, but it can't see the racket or the shuttle, so it mixes up shots whose body movement looks alike. Both models find push/rush (often taken for a lob) and drive the hardest: the label depends on where the shuttle goes, not on the swing.
+Macro-F1 counts all 8 shot types equally. Times are on an RTX 3050 laptop GPU, or its processor for the paths model.
 
-These scores use ShuttleSet's labelled hit times and hitters. In the full pipeline, a second model finds the hits first (next section).
+The smallest model wins, on every test match: 1 MB against 125 MB for the video model. What separates most shots is where the shuttle goes next, and crops that follow the hitter lose sight of it. The biggest gains are where that matters: clears go from 0.78 to 0.98 in F1 and push/rush from 0.46 to 0.67. Adding the video model's opinion to it made the validation score worse, so the pipeline uses the paths model alone.
+
+What it still mixes up is push/rush with lob (190 of 515 push/rush shots are called a lob), and drive with several others.
+
+These scores use ShuttleSet's labelled hit times and hitters. In the full pipeline, a second model finds the hits first (next section). At those hits 87% of names are right too, so of all labelled shots, 86% are both found and named right.
 
 Two training matches were left out because their YouTube video doesn't line up with the labels ([`configs/shuttleset_excluded.yaml`](configs/shuttleset_excluded.yaml)). Per-class scores, confusion matrices and notes: [`docs/results/shots.md`](docs/results/shots.md).
 
@@ -121,13 +126,13 @@ Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). PyTorch is installed wit
 uv sync --extra dev --extra tracknetv3
 ```
 
-**Trained weights** (171 MB, from [Hugging Face](https://huggingface.co/Alb138/badminton-rally-analyzer)):
+**Trained weights** (45 MB, from [Hugging Face](https://huggingface.co/Alb138/badminton-rally-analyzer)):
 
 ```bash
-uv run hf download Alb138/badminton-rally-analyzer tracknet_best.pt shot_video_best.pt --local-dir models
+uv run hf download Alb138/badminton-rally-analyzer tracknet_best.pt --local-dir models
 ```
 
-The hit model is small enough to come with the code.
+The hit and shot models are small enough to come with the code.
 
 To train them yourself instead, see [`docs/training.md`](docs/training.md). To run without the shot model, set `shots: {kind: unknown}` in `configs/pipeline.yaml`, which labels every shot `unknown`.
 

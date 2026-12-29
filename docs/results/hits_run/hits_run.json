@@ -12,7 +12,8 @@
   "hits": {
     "weights": "",
     "threshold": 0.35,
-    "min_gap_s": 0.33
+    "min_gap_s": 0.33,
+    "same_player_s": 0.5
   },
   "split": "test",
   "matches": [
@@ -24,6 +25,6 @@
     "Viktor_AXELSEN_NG_Ka_Long_Angus_Malaysia_Masters_2020_SemiFinals"
   ],
   "date": "2026-12-28",
-  "hits_commit": "9180ab6",
+  "hits_commit": "09731ce",
   "hits_date": "2026-12-29"
 }

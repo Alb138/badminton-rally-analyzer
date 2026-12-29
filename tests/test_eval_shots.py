@@ -23,6 +23,17 @@ def run_dir(path, labels, preds, val_f1):
     (path.parent / "source_commit.txt").write_text("abc1234def\n", encoding="utf-8")
 
 
+def test_models_are_compared_on_the_strokes_they_all_have(tmp_path):
+    run_dir(tmp_path / "a" / "run", [1, 1, 2, 3], [1, 1, 2, 3], 0.6)
+    run_dir(tmp_path / "b" / "run", [1, 1, 2], [1, 1, 1], 0.5)  # one stroke short
+    out = tmp_path / "shots.md"
+    subprocess.run([sys.executable, "scripts/eval_shots.py", "--runs", f"a={tmp_path / 'a' / 'run'}", f"b={tmp_path / 'b' / 'run'}",
+                    "--out", str(out)], cwd=ROOT, check=True, capture_output=True, text=True)
+    text = out.read_text(encoding="utf-8")
+    assert "Test split: 3 strokes" in text and "1 more that not every model could be scored on" in text
+    assert "| b | " in text and "| 0.667 | 0.500 |" in text
+
+
 def test_eval_shots_writes_tables_with_majority_baseline(tmp_path):
     labels = [1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 0, 2]
     run_dir(tmp_path / "pose" / "run", labels, labels, 0.61)  # perfect

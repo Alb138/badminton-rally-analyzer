@@ -19,8 +19,8 @@ Two PyTorch models from the [Badminton Rally Analyzer](https://github.com/Alb138
 ## Limits
 
 - Singles only, filmed from behind the court. Doubles and side views were never tried.
-- The shot model's score uses hand-labelled hit times. In the full pipeline, a small hit model that comes with the code finds the hits first (F1 0.974).
-- Push/rush and drive are its weakest shot types.
+- The shot model's score uses hand-labelled hit times. The project's pipeline no longer uses it: a 1 MB model that reads the tracked movement does better (macro-F1 0.850, accuracy 0.872). That one and the model that finds the hits (F1 0.974) come with [the code](https://github.com/Alb138/badminton-rally-analyzer).
+- Push/rush and drive are the shot model's weakest types.
 
 Full tables: [`docs/results`](https://github.com/Alb138/badminton-rally-analyzer/tree/main/docs/results).
 

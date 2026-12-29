@@ -16,7 +16,7 @@ rally_view = st.components.v2.component("rally_view", **{
 st.title("Badminton rally analyzer")
 st.markdown("It follows the shuttle and both players through a rally, names the shots it finds and adds up how far each player runs.")
 rally_view(data={"rallies": json.loads((HERE / "static" / "rallies" / "rallies.json").read_text(encoding="utf-8"))}, key="rally")
-st.caption(f"On professional matches it finds about 97% of shots and names 4 in 5 of them right, so expect a wrong name here and there. "
+st.caption(f"On professional matches it finds about 97% of shots and names 87% of them right, so expect a wrong name here and there. "
            f"Distances are estimates. None of the models trained on these matches. [How well it works]({REPO}#readme). "
            f"Footage: [NYCU Shuttlecock Trajectory Dataset]({FOOTAGE}).")
 

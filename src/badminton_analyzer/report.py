@@ -145,7 +145,7 @@ def build_figure(frames: pd.DataFrame, shots: pd.DataFrame, stats: dict) -> Figu
     _draw_timeline(line, stats["shots"], duration or 1.0, 0.87 * 8)
     note = (f"Shots found: {shot_summary(stats['shot_counts'])}. On professional test matches the pipeline finds "
             f"{HITS_FOUND['all']:.0%} of shots ({HITS_FOUND['near']:.0%} of the near player's, "
-            f"{HITS_FOUND['far']:.0%} of the far player's), so one may be missing here. About 1 in 5 "
+            f"{HITS_FOUND['far']:.0%} of the far player's), so one may be missing here. About 1 in 8 "
             f"shot names is wrong. On the same matches, positions are typically "
             f"{POSITION_ERROR_M['near']:.2f} m from hand labels for the near player and "
             f"{POSITION_ERROR_M['far']:.2f} m for the far one, who tends to be drawn too far back. "

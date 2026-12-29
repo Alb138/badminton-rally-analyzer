@@ -136,20 +136,27 @@ uv run python scripts/eval_hits.py redetect --input outputs/kaggle/hits/test/hit
 
 (Unpack each `tables.tar` into a `tables/` folder beside it first.)
 
+The shot model the pipeline uses learns from the same tables, in about three minutes:
+
+```bash
+uv run python scripts/train_shot_paths.py train --train outputs/kaggle/hits_train/train_1 outputs/kaggle/hits_train/train_2 --val outputs/kaggle/hits/val --out src/badminton_analyzer/shotmodels/shot_model.pt
+uv run python scripts/train_shot_paths.py score --input outputs/kaggle/hits/test --found outputs/hits/hits_eval.csv --same-strokes-as outputs/kaggle/shot_video/run/predictions_test.csv
+```
+
 Both shot training runs leave out the matches in `configs/shuttleset_excluded.yaml` (`train_shots.py --exclude`),
 whose YouTube video doesn't line up with the labels.
 
 ### 4. Score (local, from the small CSVs)
 
 ```bash
-uv run python scripts/eval_shots.py --runs pose=outputs/kaggle/shot_pose/run video=outputs/kaggle/shot_video/run
+uv run python scripts/eval_shots.py --runs paths=outputs/shot_paths video=outputs/kaggle/shot_video/run pose=outputs/kaggle/shot_pose/run
 uv run python scripts/eval_hits.py score --input outputs/hits/hits_eval.csv
 ```
 
-Results go to `docs/results/shots.md` and `docs/results/hits.md`. To use a shot model in the pipeline,
+Results go to `docs/results/shots.md` and `docs/results/hits.md`. To use the video or pose model in the pipeline instead,
 put its `best.pt` in `models/` (the video one is about 125 MB) and set `shots:` in `configs/pipeline.yaml`:
 
 ```bash
-cp outputs/kaggle/shot_video/run/best.pt models/shot_video_best.pt   # the default in configs/pipeline.yaml
+cp outputs/kaggle/shot_video/run/best.pt models/shot_video_best.pt
 cp outputs/kaggle/shot_pose/run/best.pt models/shot_pose_best.pt
 ```

@@ -19,7 +19,7 @@ OUTPUT = Path("outputs")
 KEEP_S = 3600
 LIMITS = app.Limits()
 INTRO = ("This project finds the shuttle, both players and their shots in a video of one badminton rally, using three "
-         "models trained for it. On professional matches it finds 97% of shots and names 4 in 5 of them right. Other videos are harder, "
+         "models trained for it. On professional matches it finds 97% of shots and names 87% of them right. Other videos are harder, "
          "and the far player's position is less exact. "
          "[How it works and how well](https://github.com/Alb138/badminton-rally-analyzer)")
 CREDIT = ("Three rallies from matches none of the models trained on, chosen by length rather than by result. "
