@@ -18,6 +18,10 @@ st.caption(f"On professional matches it finds about 97% of shots and names 87% o
            f"Distances are estimates. None of the models trained on these matches. [How well it works]({REPO}#readme). "
            f"Footage: [NYCU Shuttlecock Trajectory Dataset]({FOOTAGE}).")
 
+st.header("Whole matches")
+st.markdown("Follow twelve professional matches rally by rally, with every shot and metre the computer found.")
+st.page_link("matches_page.py", label="See the full matches")
+
 st.header("How the pros play")
 st.markdown("Pick a professional player to see where their shots land, or compare two of them, from 44 matches labelled by hand.")
 st.page_link("players_page.py", label="See the pro players")

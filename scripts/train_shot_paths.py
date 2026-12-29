@@ -21,10 +21,9 @@ import pandas as pd
 import torch
 
 from badminton_analyzer.data.shuttleset import MERGED_CLASSES, load_shot_class_map, load_shuttleset_strokes
-from badminton_analyzer.hit_eval import match_hits
 from badminton_analyzer.shotmodels.metrics import macro_f1
-from badminton_analyzer.shotmodels.path_model import WEIGHTS, load_model, name_shots, probabilities, save_model
-from badminton_analyzer.shotmodels.path_train import all_examples, fit, load_named_rallies, stroke_table
+from badminton_analyzer.shotmodels.path_model import WEIGHTS, load_model, probabilities, save_model
+from badminton_analyzer.shotmodels.path_train import all_examples, fit, load_named_rallies, stroke_table, whole_chain
 
 N = len(MERGED_CLASSES)
 RUN = Path("outputs/shot_paths")
@@ -74,24 +73,6 @@ def train(args) -> int:
         "parameters": sum(p.numel() for p in best["net"].parameters())}, indent=2) + "\n", encoding="utf-8")
     print(f"kept epoch {best['epoch']}; {args.run / 'best.pt'}: {(args.run / 'best.pt').stat().st_size / 1e6:.2f} MB")
     return 0
-
-
-def whole_chain(rallies: list, found: pd.DataFrame, net, tolerance: int = 5) -> dict:
-    """Shots named at the hits the pipeline found, against every labelled stroke with a known type (whoever hit it)."""
-    truth, said, strokes = [], [], 0
-    for r, f in zip(rallies, found.itertuples()):
-        rows = [int(x) // r.track.step for x in f.pred_frames.split()]
-        names = dict(zip(rows, name_shots(net, r.track, list(zip(rows, f.pred_hitters.split())))))
-        kind = {h: k for h, (_, k) in zip(r.hits, r.strokes)}
-        strokes += sum(k in MERGED_CLASSES for _, k in r.strokes)
-        for row, h in match_hits(rows, r.hits, tolerance)[3]:
-            if kind[h] in MERGED_CLASSES:
-                truth.append(MERGED_CLASSES.index(kind[h]))
-                said.append(MERGED_CLASSES.index(names[row]) if names[row] in MERGED_CLASSES else -1)
-    y, p = np.array(truth), np.array(said)
-    return {"labelled_strokes": strokes, "found": len(y), "named_right": int((y == p).sum()),
-            "accuracy_of_found": round(float((y == p).mean()), 4), "macro_f1_of_found": round(macro_f1(y[p >= 0], p[p >= 0], N), 4),
-            "found_and_named_right": round(float((y == p).sum() / strokes), 4)}
 
 
 def score(args) -> int:
