@@ -17,8 +17,10 @@ The page says this, and shows for each match how many labelled shots the analysi
 **Page, top to bottom**
 1. Pick a match.
 2. The match as a strip of rallies: one bar each, up or down for who won it, taller for more shots. Click to replay.
-3. The replay: both players as dots on a drawn court, their shots and metres. No broadcast pictures, which aren't ours
-   to republish. The shuttle's height can't be known from one camera, so it is drawn straight from hitter to hitter.
+3. The replay: YouTube's own player with BWF TV's video of the match, moved to the rally, and beside it both players as dots
+   on a drawn court, their shots and metres. No copies of the broadcast, which isn't ours to republish. The court follows the
+   video's clock and waits while it loads. If the video can't play, the drawn replay runs by itself, and a link opens the
+   rally on YouTube. The shuttle's height can't be known from one camera, so it is drawn straight from hitter to hitter.
 4. For the whole match or one game: where each player stood, and which shots they used.
 5. Game by game: rallies, shots and metres.
 

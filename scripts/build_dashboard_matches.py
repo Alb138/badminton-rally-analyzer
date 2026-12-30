@@ -9,6 +9,7 @@ import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 import yaml
@@ -22,6 +23,7 @@ from badminton_analyzer.match_view import STEP_S, rally_view, who_is_near
 from badminton_analyzer.pipeline import load_pipeline_config
 from badminton_analyzer.shotmodels.path_model import WEIGHTS, load_model, name_shots
 from badminton_analyzer.shotmodels.path_train import load_named_rallies, stroke_table, whole_chain
+from badminton_analyzer.strokes.rallies import rally_windows
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,8 +35,10 @@ def slug(m) -> str:
     return f"{m.date}-{family(m.winner)}-{family(m.loser)}"
 
 
-def build_match(m, folder: Path, named: list, rows: pd.DataFrame, strokes: pd.DataFrame, rallies: pd.DataFrame, hit_params, net) -> dict:
-    """``named`` are the match's rallies with labels, in the order of ``rows`` (its lines of hits_eval.csv)."""
+def build_match(m, url: str, starts: pd.Series, folder: Path, named: list, rows: pd.DataFrame, strokes: pd.DataFrame, rallies: pd.DataFrame,
+                hit_params, net) -> dict:
+    """``named`` are the match's rallies with labels, in the order of ``rows`` (its lines of hits_eval.csv). ``starts`` has the
+    second of the full video at which each rally's clip was cut."""
     points, by_hand = rallies[rallies.match_id == m.match_id].copy(), strokes[strokes.match_id == m.match_id]
     points["won"] = points.winner.map({m.winner: "a", m.loser: "b"})
     points["near"] = who_is_near(points, by_hand)
@@ -47,13 +51,14 @@ def build_match(m, folder: Path, named: list, rows: pd.DataFrame, strokes: pd.Da
         names = name_shots(net, r.track, [(int(f) // r.track.step, h) for f, h in zip(hits["hit_frame"], hits["hitter"])])
         p = points.loc[(line.set_id, int(line.rally))]
         out.append({"game": int(line.set_id[3:]), "rally": int(line.rally), "score": [int(p.score_a), int(p.score_b)],
-                    "won": p.won if isinstance(p.won, str) else None, **rally_view(t, fps, hits, names, p.near)})
+                    "won": p.won if isinstance(p.won, str) else None,
+                    "from": round(float(starts[line.set_id, int(line.rally)]), 2), **rally_view(t, fps, hits, names, p.near)})
         found.append({"pred_frames": " ".join(map(str, hits["hit_frame"])), "pred_hitters": " ".join(hits["hitter"])})
     out.sort(key=lambda r: (r["game"], r["rally"]))
     chain = whole_chain(named, pd.DataFrame(found), net)
     check = {k: chain[k] for k in ("labelled_strokes", "found", "named_right")}
     check["by_hand"] = [{SHOT_NAMES.get(k, k): int(n) for k, n in by_hand[by_hand.hitter == p].shot.value_counts().items()} for p in (m.winner, m.loser)]
-    return {"players": [m.winner, m.loser], "games": m.score.split(", "), "step": STEP_S,
+    return {"video": parse_qs(urlparse(url).query)["v"][0], "players": [m.winner, m.loser], "games": m.score.split(", "), "step": STEP_S,
             "points": int(points.groupby(level=0)[["score_a", "score_b"]].last().to_numpy().sum()), "check": check, "rallies": out}
 
 
@@ -68,10 +73,11 @@ def build_folder(folder: Path, a) -> list[dict]:
     rows = pd.read_csv(folder / "hits_eval.csv", dtype=str, keep_default_na=False)
     rows = rows[rows["error"] == ""].reset_index(drop=True)
     named = load_named_rallies(folder, stroke_table(raw, class_map))
-    listed = []
+    urls, listed = pd.read_csv(csv).set_index("video").url, []
     for match_id, part in rows.groupby("match_id"):
         m = next(matches[matches.match_id == match_id].itertuples())
-        data = build_match(m, folder, [named[i] for i in part.index], part, strokes, rallies, hit_params, net)
+        starts = rally_windows(raw[raw.match_id == match_id]).set_index(["set_id", "rally"]).start_s
+        data = build_match(m, urls[match_id], starts, folder, [named[i] for i in part.index], part, strokes, rallies, hit_params, net)
         path = a.out / f"{slug(m)}.json"
         path.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False), encoding="utf-8", newline="\n")
         listed.append({"id": path.stem, "match_id": match_id, "date": m.date})

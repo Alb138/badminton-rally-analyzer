@@ -1,5 +1,6 @@
 """The full-match page, its data files and its numbers."""
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -48,7 +49,8 @@ def test_the_games_add_up_to_the_match():
 @pytest.mark.parametrize("match_id", IDS)
 def test_every_match_file_is_consistent(match_id):
     m = charts.load(FOLDER / f"{match_id}.json")
-    before = {}
+    before, starts = {}, [r["from"] for r in m["rallies"]]
+    assert re.fullmatch(r"[\w-]{11}", m["video"]) and starts == sorted(starts) and starts[0] > 0  # seconds of the YouTube video
     for r in m["rallies"]:
         a, b = before.get(r["game"], (0, 0))
         gained = (r["score"][0] - a, r["score"][1] - b)

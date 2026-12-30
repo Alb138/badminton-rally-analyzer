@@ -31,7 +31,7 @@ def load(match_id: str) -> dict:
 
 st.title("Full matches")
 st.markdown("Twelve professional matches as the computer saw them on video: how both players moved and which shots they hit. "
-            "Pick a rally to watch it from above.")
+            "Pick a rally to watch it, with both players seen from above beside the video.")
 matches = listed()
 chosen = matches[st.selectbox("Match", list(matches), key="full_match")]
 match = load(chosen)
